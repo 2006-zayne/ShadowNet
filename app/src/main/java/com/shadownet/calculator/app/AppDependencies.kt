@@ -2,6 +2,7 @@ package com.shadownet.calculator.app
 
 import android.content.Context
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.shadownet.calculator.core.designsystem.theme.ThemePreferenceStore
 import com.shadownet.calculator.core.security.AndroidKeystoreAesProtector
 import com.shadownet.calculator.core.security.AuthThrottleStore
 import com.shadownet.calculator.core.security.FileSecureStore
@@ -11,8 +12,16 @@ import com.shadownet.calculator.core.security.SecureStore
 import com.shadownet.calculator.core.security.SessionManager
 import com.shadownet.calculator.core.security.SharedPreferencesAuthThrottleStore
 import com.shadownet.calculator.core.security.SharedPreferencesPinCredentialStore
+import com.shadownet.calculator.feature.alerts.data.SecureStorePendingAlertStore
+import com.shadownet.calculator.feature.alerts.data.SimulatedAlertTransport
+import com.shadownet.calculator.feature.alerts.domain.AlertWorkflow
 import com.shadownet.calculator.feature.calculator.data.CalculatorHistoryRepository
 import com.shadownet.calculator.feature.calculator.data.SharedPreferencesCalculatorHistoryRepository
+import com.shadownet.calculator.feature.contacts.data.SecureStoreTrustedContactRepository
+import com.shadownet.calculator.feature.journal.data.SecureStoreIncidentJournalRepository
+import com.shadownet.calculator.feature.privacy.data.SecureStoreAppDataController
+import com.shadownet.calculator.feature.privacy.data.SharedPreferencesThemePreferenceGateway
+import com.shadownet.calculator.feature.resources.data.BundledSupportResourceRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -24,9 +33,10 @@ import kotlinx.coroutines.SupervisorJob
  * Ownership rules:
  * - Core/security singletons live here (session, credential store, throttle, secure
  *   store) so there is exactly one session authority and one credential store.
- * - Feature repositories and ViewModels are created by their own factories at the
- *   navigation destination, using the dependencies exposed here.
- * - Do not add feature-specific singletons here; features own their graph.
+ * - Feature repositories and services are also singletons here so every
+ *   destination observes the SAME StateFlow-backed instances — no split caches.
+ * - ViewModels remain destination-scoped and are created by factories at the
+ *   navigation destination using the dependencies exposed here.
  */
 class AppDependencies(context: Context) {
 
@@ -51,6 +61,50 @@ class AppDependencies(context: Context) {
 
     val calculatorHistoryRepository: CalculatorHistoryRepository =
         SharedPreferencesCalculatorHistoryRepository(appContext)
+
+    // --- Shared feature graph (single instance each; screens must not duplicate) ---
+
+    val trustedContactRepository = SecureStoreTrustedContactRepository(secureStore)
+
+    val pendingAlertStore = SecureStorePendingAlertStore(secureStore)
+
+    /** Demonstration transport only — never performs network or SMS I/O. */
+    val simulatedAlertTransport = SimulatedAlertTransport()
+
+    /**
+     * Single alert-workflow owner shared by the confirm/status ViewModels and the
+     * privacy wipe hook, so cancellation and dispatch state are coordinated.
+     */
+    val alertWorkflow = AlertWorkflow(pendingAlertStore, simulatedAlertTransport)
+
+    val incidentJournalRepository = SecureStoreIncidentJournalRepository(secureStore)
+
+    val supportResourceRepository = BundledSupportResourceRepository()
+
+    /** Authoritative observable theme preference for the whole app. */
+    val themePreferenceStore = ThemePreferenceStore(appContext)
+
+    val themePreferenceGateway = SharedPreferencesThemePreferenceGateway(appContext)
+
+    /**
+     * Privacy/data controller. The alert-cancellation hook drains cancellable
+     * alert records through the shared workflow; cache invalidation drops the
+     * repositories' in-memory snapshots after the secure store is wiped.
+     */
+    val appDataController = SecureStoreAppDataController(
+        secureStore = secureStore,
+        sessionManager = sessionManager,
+        pinCredentialStore = pinCredentialStore,
+        authThrottleStore = authThrottleStore,
+        journalRepository = incidentJournalRepository,
+        trustedContactRepository = trustedContactRepository,
+        pendingAlertStore = pendingAlertStore,
+        alertCancellation = { alertWorkflow.cancelAllPending() },
+        cacheInvalidation = {
+            trustedContactRepository.invalidate()
+            pendingAlertStore.invalidate()
+        }
+    )
 }
 
 /** CompositionLocal providing [AppDependencies] to the composition tree. */

@@ -34,9 +34,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.shadownet.calculator.core.designsystem.components.ShadowButton
 import com.shadownet.calculator.core.designsystem.components.ShadowButtonVariant
+import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
 import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
-import com.shadownet.calculator.core.designsystem.theme.ThemePreferenceManager
 import com.shadownet.calculator.core.security.PinPolicy
 
 /**
@@ -55,8 +55,7 @@ fun PinSetupScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val context = LocalContext.current
-    val themeMode = remember { ThemePreferenceManager.getThemeMode(context) }
+    val themeMode = LocalThemeMode.current
 
     LaunchedEffect(uiState.step) {
         if (uiState.step == PinSetupStep.DONE) onSetupComplete()

@@ -199,6 +199,31 @@ class AlertWorkflowTest {
     }
 
     @Test
+    fun cancelAllPendingCancelsCancellableLeavesTerminal() = runBlocking {
+        val store = newStore()
+        store.save(draftRecord("draft"))
+        store.save(draftRecord("queued").copy(state = AlertState.QUEUED))
+        store.save(draftRecord("done").copy(state = AlertState.SIMULATED_DELIVERED))
+        store.save(draftRecord("failed").copy(state = AlertState.FAILED))
+        val workflow = AlertWorkflow(store, FakeTransport())
+
+        val cancelled = workflow.cancelAllPending()
+
+        assertEquals(2, cancelled)
+        val states = store.observeRecords().first().associate { it.alertId to it.state }
+        assertEquals(AlertState.CANCELLED, states["draft"])
+        assertEquals(AlertState.CANCELLED, states["queued"])
+        assertEquals(AlertState.SIMULATED_DELIVERED, states["done"])
+        assertEquals(AlertState.FAILED, states["failed"])
+    }
+
+    @Test
+    fun cancelAllPendingOnEmptyStoreIsNoOp() = runBlocking {
+        val workflow = AlertWorkflow(newStore(), FakeTransport())
+        assertEquals(0, workflow.cancelAllPending())
+    }
+
+    @Test
     fun simulatedTransportEndToEnd() = runBlocking {
         val store = newStore()
         store.save(draftRecord())

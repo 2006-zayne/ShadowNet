@@ -99,6 +99,9 @@ class SecureStoreTrustedContactRepository(
     }
 
     private suspend fun mutate(transform: (List<TrustedContact>) -> List<TrustedContact>) {
+        // Snapshot the wipe generation: a privacy wipe that lands while this
+        // mutation is in flight must not let the write resurrect contacts.
+        val generation = secureStore.wipeGeneration()
         mutex.withLock {
             if (!loaded) {
                 val raw = try {
@@ -110,6 +113,7 @@ class SecureStoreTrustedContactRepository(
                 loaded = true
             }
             val updated = transform(_contacts.value)
+            if (secureStore.wipeGeneration() != generation) return@withLock
             val payload = MiniJson.encode(updated.map(::contactToJson))
             withContext(ioDispatcher) { secureStore.write(STORE_KEY, payload) }
             _contacts.value = updated

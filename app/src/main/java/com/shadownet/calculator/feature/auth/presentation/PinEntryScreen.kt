@@ -34,9 +34,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.shadownet.calculator.core.designsystem.components.ShadowButton
 import com.shadownet.calculator.core.designsystem.components.ShadowButtonVariant
+import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
 import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
-import com.shadownet.calculator.core.designsystem.theme.ThemePreferenceManager
 import com.shadownet.calculator.core.security.PinPolicy
 import com.shadownet.calculator.core.security.SessionState
 import kotlinx.coroutines.flow.StateFlow
@@ -64,8 +64,7 @@ fun PinEntryScreen(
     val uiState by viewModel.uiState.collectAsState()
     val credentialReady by viewModel.credentialReady.collectAsState()
     val currentSession by sessionState.collectAsState()
-    val context = LocalContext.current
-    val themeMode = remember { ThemePreferenceManager.getThemeMode(context) }
+    val themeMode = LocalThemeMode.current
 
     LaunchedEffect(currentSession) {
         if (currentSession == SessionState.UNLOCKED) onAuthenticated()

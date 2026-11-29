@@ -27,6 +27,7 @@ import com.shadownet.calculator.feature.calculator.presentation.components.Displ
 import com.shadownet.calculator.feature.calculator.presentation.components.HistoryOverlay
 import com.shadownet.calculator.feature.calculator.presentation.components.KeypadSection
 import com.shadownet.calculator.core.designsystem.theme.CalculatorTheme
+import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
 import com.shadownet.calculator.core.designsystem.theme.ThemeMode
 import com.shadownet.calculator.core.designsystem.theme.ThemePreferenceManager
 
@@ -44,7 +45,9 @@ fun CalculatorScreen(
 
     var isHistoryOpen by remember { mutableStateOf(false) }
     var isSettingsOpen by remember { mutableStateOf(false) }
-    var themeMode by remember { mutableStateOf(ThemePreferenceManager.getThemeMode(context)) }
+    // Authoritative app-wide theme state (AppDependencies.themePreferenceStore);
+    // writes below go through the same SharedPreferences store.
+    val themeMode = LocalThemeMode.current
 
     val isDark = when (themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -115,7 +118,6 @@ fun CalculatorScreen(
                     AppearanceSettingsDialog(
                         currentThemeMode = themeMode,
                         onThemeSelected = { newMode ->
-                            themeMode = newMode
                             ThemePreferenceManager.setThemeMode(context, newMode)
                         },
                         onDismiss = { isSettingsOpen = false }

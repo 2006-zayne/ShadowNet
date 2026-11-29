@@ -67,8 +67,10 @@ class SecureStorePendingAlertStore(
     }
 
     override suspend fun save(record: AlertRecord) {
+        val generation = secureStore.wipeGeneration()
         mutex.withLock {
             ensureLoadedLocked()
+            if (secureStore.wipeGeneration() != generation) return@withLock
             val updated = (_records.value.filterNot { it.alertId == record.alertId } + record)
                 .sortedBy { it.createdAtEpochMs }
             persist(updated)
@@ -81,8 +83,10 @@ class SecureStorePendingAlertStore(
         state: AlertState,
         lastError: String?
     ) {
+        val generation = secureStore.wipeGeneration()
         mutex.withLock {
             ensureLoadedLocked()
+            if (secureStore.wipeGeneration() != generation) return@withLock
             val index = _records.value.indexOfFirst { it.alertId == alertId }
             if (index < 0) return@withLock
             applyTransitionLocked(index, state, lastError)
@@ -94,14 +98,18 @@ class SecureStorePendingAlertStore(
         expectedStates: Set<AlertState>,
         next: AlertState,
         lastError: String?
-    ): Boolean = mutex.withLock {
-        ensureLoadedLocked()
-        val index = _records.value.indexOfFirst { it.alertId == alertId }
-        if (index < 0) return@withLock false
-        val current = _records.value[index]
-        if (current.state !in expectedStates) return@withLock false
-        applyTransitionLocked(index, next, lastError)
-        true
+    ): Boolean {
+        val generation = secureStore.wipeGeneration()
+        return mutex.withLock {
+            ensureLoadedLocked()
+            if (secureStore.wipeGeneration() != generation) return@withLock false
+            val index = _records.value.indexOfFirst { it.alertId == alertId }
+            if (index < 0) return@withLock false
+            val current = _records.value[index]
+            if (current.state !in expectedStates) return@withLock false
+            applyTransitionLocked(index, next, lastError)
+            true
+        }
     }
 
     override suspend fun pendingRecords(): List<AlertRecord> {

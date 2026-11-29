@@ -203,4 +203,33 @@ class SecureStoreAppDataControllerTest {
         assertTrue(journal.observeEntries().first().isEmpty())
         assertTrue(secureStore.map.isEmpty())
     }
+
+    @Test
+    fun freshWritesWorkAfterCompletedWipe() = runBlocking {
+        journal.upsert(IncidentEntry(title = "Old", notes = "", occurredAtEpochMs = 1))
+        controller().deleteAllPrivateData()
+
+        // Fresh enrollment-era writes must succeed against the wiped stores.
+        journal.upsert(IncidentEntry(title = "New", notes = "fresh", occurredAtEpochMs = 2))
+        val entries = journal.observeEntries().first()
+        assertEquals(1, entries.size)
+        assertEquals("New", entries.single().title)
+    }
+
+    @Test
+    fun cacheInvalidationHookRunsAfterWipe() = runBlocking {
+        var invalidated = false
+        val controller = SecureStoreAppDataController(
+            secureStore = secureStore,
+            sessionManager = sessionManager,
+            pinCredentialStore = pinStore,
+            authThrottleStore = throttle,
+            journalRepository = journal,
+            trustedContactRepository = contacts,
+            pendingAlertStore = alerts,
+            cacheInvalidation = { invalidated = true }
+        )
+        controller.deleteAllPrivateData()
+        assertTrue(invalidated)
+    }
 }

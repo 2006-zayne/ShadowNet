@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DatePicker
@@ -41,6 +42,8 @@ import com.shadownet.calculator.core.designsystem.components.ShadowButton
 import com.shadownet.calculator.core.designsystem.components.ShadowButtonVariant
 import com.shadownet.calculator.core.designsystem.components.ShadowSectionHeader
 import com.shadownet.calculator.core.designsystem.components.ShadowTextField
+import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
+import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
 import com.shadownet.calculator.feature.journal.domain.IncidentEntry
 import java.util.Calendar
@@ -57,12 +60,15 @@ import java.util.Calendar
 fun EntryEditorScreen(
     viewModel: EntryEditorViewModel,
     onSaved: () -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    onLock: (() -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
+    val themeMode = LocalThemeMode.current
 
+    ShadowNetTheme(themeMode = themeMode) {
     ProtectedWindowEffect()
 
     LaunchedEffect(uiState.isSaved) {
@@ -95,6 +101,16 @@ fun EntryEditorScreen(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Cancel"
                         )
+                    }
+                },
+                actions = {
+                    if (onLock != null) {
+                        IconButton(onClick = onLock) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = "Lock private space"
+                            )
+                        }
                     }
                 }
             )
@@ -231,5 +247,6 @@ fun EntryEditorScreen(
             },
             text = { TimePicker(state = timeState) }
         )
+    }
     }
 }

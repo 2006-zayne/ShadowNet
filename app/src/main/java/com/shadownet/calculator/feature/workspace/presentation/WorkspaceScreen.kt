@@ -44,11 +44,11 @@ import com.shadownet.calculator.core.designsystem.components.ShadowNavRow
 import com.shadownet.calculator.core.designsystem.components.ShadowSectionHeader
 import com.shadownet.calculator.core.designsystem.components.ShadowStatusChip
 import com.shadownet.calculator.core.designsystem.components.ShadowTopBar
+import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
 import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
 import com.shadownet.calculator.core.designsystem.theme.ShadowStatusTone
 import com.shadownet.calculator.core.designsystem.theme.ThemeMode
-import com.shadownet.calculator.core.designsystem.theme.ThemePreferenceManager
 
 /**
  * Private workspace dashboard (route `ShadowNetRoutes.WORKSPACE`).
@@ -72,8 +72,7 @@ fun WorkspaceScreen(
     onNavigateToPrivacy: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val themeMode = ThemePreferenceManager.getThemeMode(context)
+    val themeMode = LocalThemeMode.current
     val uiState by viewModel.uiState.collectAsState()
 
     ShadowNetTheme(themeMode = themeMode) {

@@ -12,6 +12,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,6 +43,8 @@ import com.shadownet.calculator.core.designsystem.components.ShadowButtonVariant
 import com.shadownet.calculator.core.designsystem.components.ShadowCard
 import com.shadownet.calculator.core.designsystem.components.ShadowConfirmDialog
 import com.shadownet.calculator.core.designsystem.components.ShadowSectionHeader
+import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
+import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
 import com.shadownet.calculator.core.designsystem.theme.ThemeMode
 import com.shadownet.calculator.feature.privacy.data.AppDataController
@@ -53,19 +56,23 @@ import com.shadownet.calculator.feature.privacy.data.AppDataController
  * @param onDeletedAllPrivateData invoked after a successful full wipe — the
  * caller must navigate back to the calculator (session is already locked).
  * @param onBack return to the previous destination.
+ * @param onLock lock the session and return to the calculator.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PrivacyScreen(
     viewModel: PrivacyViewModel,
     onDeletedAllPrivateData: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onLock: (() -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var confirmJournalDelete by remember { mutableStateOf(false) }
     var confirmAllDelete by remember { mutableStateOf(false) }
     var journalDeleteResult by remember { mutableStateOf<Boolean?>(null) }
+    val themeMode = LocalThemeMode.current
 
+    ShadowNetTheme(themeMode = themeMode) {
     ProtectedWindowEffect()
 
     // Navigate away once the controller confirms the wipe completed.
@@ -84,6 +91,19 @@ fun PrivacyScreen(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back"
                         )
+                    }
+                },
+                actions = {
+                    if (onLock != null) {
+                        IconButton(
+                            onClick = onLock,
+                            enabled = !uiState.isDeleting
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = "Lock private space"
+                            )
+                        }
                     }
                 }
             )
@@ -200,6 +220,7 @@ fun PrivacyScreen(
                 }
             }
         }
+    }
     }
 
     if (confirmJournalDelete) {

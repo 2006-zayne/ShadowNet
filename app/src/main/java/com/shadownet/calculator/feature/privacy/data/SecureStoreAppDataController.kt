@@ -40,7 +40,15 @@ class SecureStoreAppDataController(
      * Optional hook for Agent 04's alert workflow to cancel or invalidate pending
      * alert operations before records are cleared. Invoked once per wipe.
      */
-    private val alertCancellation: (suspend () -> Unit)? = null
+    private val alertCancellation: (suspend () -> Unit)? = null,
+    /**
+     * Optional hook invoked after [SecureStore.clear] so repository instances
+     * shared with feature screens drop their in-memory snapshots (e.g.
+     * `SecureStoreTrustedContactRepository.invalidate()`,
+     * `SecureStorePendingAlertStore.invalidate()`). Without it, a live
+     * repository could keep emitting pre-wipe state or rewrite wiped keys.
+     */
+    private val cacheInvalidation: (suspend () -> Unit)? = null
 ) : AppDataController {
 
     override suspend fun deletionSummary(): AppDataController.DeletionSummary {
@@ -123,6 +131,16 @@ class SecureStoreAppDataController(
             secureStore.clear()
         } catch (t: Throwable) {
             failures += t
+        }
+
+        // Drop stale in-memory repository snapshots so live observers cannot
+        // resurrect or re-emit wiped records.
+        cacheInvalidation?.let { invalidate ->
+            try {
+                invalidate()
+            } catch (t: Throwable) {
+                failures += t
+            }
         }
 
         // 7. Verify observable state is actually cleared.

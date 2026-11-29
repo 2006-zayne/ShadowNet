@@ -17,8 +17,8 @@ enum class ThemeMode {
  * Defaults to [ThemeMode.SYSTEM] for new installations.
  */
 object ThemePreferenceManager {
-    private const val PREFS_NAME = "calculator_theme_prefs"
-    private const val KEY_THEME_MODE = "key_theme_mode"
+    internal const val PREFS_NAME = "calculator_theme_prefs"
+    internal const val KEY_THEME_MODE = "key_theme_mode"
 
     fun getThemeMode(context: Context): ThemeMode {
         val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

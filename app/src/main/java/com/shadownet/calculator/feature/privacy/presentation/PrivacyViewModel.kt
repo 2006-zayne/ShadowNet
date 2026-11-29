@@ -27,7 +27,20 @@ class PrivacyViewModel(
     private val appDataController: AppDataController,
     private val themeGateway: ThemePreferenceGateway,
     private val pinCredentialStore: PinCredentialStore,
-    private val workScope: CoroutineScope? = null
+    private val workScope: CoroutineScope? = null,
+    /**
+     * Scope for the destructive wipe. The controller locks the session first,
+     * which navigates the user away and can clear this ViewModel — the deletion
+     * must therefore run on an application-scoped [CoroutineScope] supplied by
+     * the host, not [viewModelScope].
+     */
+    private val deletionScope: CoroutineScope? = null,
+    /**
+     * Invoked once after a fully verified wipe, on [deletionScope]. The host
+     * uses it to navigate back to the calculator because the screen's own
+     * composition (and its `deletionConfirmed` effect) may already be gone.
+     */
+    private val onPrivateDataWiped: (() -> Unit)? = null
 ) : ViewModel() {
 
     private val scope: CoroutineScope get() = workScope ?: viewModelScope
@@ -73,7 +86,8 @@ class PrivacyViewModel(
      * is set and success is never reported.
      */
     fun deleteAllPrivateData(onCompleted: () -> Unit = {}) {
-        scope.launch {
+        val wipeScope = deletionScope ?: scope
+        wipeScope.launch {
             _uiState.update { it.copy(isDeleting = true, deleteError = null, deletionConfirmed = false) }
             try {
                 appDataController.deleteAllPrivateData()
@@ -81,6 +95,7 @@ class PrivacyViewModel(
                     it.copy(isDeleting = false, deletionConfirmed = true, isPinEnrolled = false)
                 }
                 onCompleted()
+                onPrivateDataWiped?.invoke()
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
@@ -97,10 +112,18 @@ class PrivacyViewModel(
         fun factory(
             appDataController: AppDataController,
             themeGateway: ThemePreferenceGateway,
-            pinCredentialStore: PinCredentialStore
+            pinCredentialStore: PinCredentialStore,
+            deletionScope: CoroutineScope? = null,
+            onPrivateDataWiped: (() -> Unit)? = null
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                PrivacyViewModel(appDataController, themeGateway, pinCredentialStore)
+                PrivacyViewModel(
+                    appDataController,
+                    themeGateway,
+                    pinCredentialStore,
+                    deletionScope = deletionScope,
+                    onPrivateDataWiped = onPrivateDataWiped
+                )
             }
         }
     }

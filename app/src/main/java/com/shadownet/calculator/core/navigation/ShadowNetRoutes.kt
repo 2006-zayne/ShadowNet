@@ -32,6 +32,14 @@ object ShadowNetRoutes {
     const val ALERT_STATUS = "alert_status"
     const val JOURNAL = "journal"
     const val JOURNAL_DETAIL = "journal/detail"
+
+    /**
+     * Journal entry create/edit destination (Agent 06 integration extension).
+     * Agent 05's handoff left the editor route to the integrator; a dedicated
+     * route keeps create (`entryId` absent) and edit (`entryId` present) explicit
+     * without overloading JOURNAL_DETAIL. Optional arg: [NavArgs.ENTRY_ID].
+     */
+    const val JOURNAL_EDITOR = "journal/editor"
     const val RESOURCES = "resources"
     const val PRIVACY = "privacy"
 

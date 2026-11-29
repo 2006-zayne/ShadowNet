@@ -22,6 +22,15 @@ interface SecureStore {
     fun write(key: String, value: String)
     fun remove(key: String)
     fun clear()
+
+    /**
+     * Monotonic counter incremented by every [clear] call. Repositories may
+     * snapshot it before a read-modify-write and compare before persisting, so a
+     * mutation that spans a privacy wipe cannot recreate deleted records.
+     * Implementations that do not track wipes return 0 (stale-write protection is
+     * then the repository's own responsibility, e.g. journal timestamp guards).
+     */
+    fun wipeGeneration(): Long = 0L
 }
 
 /**
@@ -42,7 +51,15 @@ class FileSecureStore(
     private val dir: File = File(context.applicationContext.filesDir, DIR_NAME).apply { mkdirs() }
     private val wrapKeyFile = File(dir, WRAP_KEY_FILE)
 
-    private val dataKey: SecretKeySpec by lazy { loadOrCreateDataKey() }
+    private val generations = java.util.concurrent.atomic.AtomicLong(0)
+
+    @Volatile
+    private var dataKey: SecretKeySpec? = null
+
+    override fun wipeGeneration(): Long = generations.get()
+
+    private fun currentDataKey(): SecretKeySpec =
+        dataKey ?: loadOrCreateDataKey().also { dataKey = it }
 
     override fun read(key: String): String? {
         val file = entryFile(key) ?: return null
@@ -66,6 +83,11 @@ class FileSecureStore(
 
     override fun clear() {
         dir.listFiles()?.forEach { it.delete() }
+        // The wrapped data key file is gone; drop the cached key so the next
+        // write generates a fresh keypair instead of sealing under a key that
+        // can no longer be unwrapped after process restart.
+        dataKey = null
+        generations.incrementAndGet()
     }
 
     private fun entryFile(key: String): File? {
@@ -77,7 +99,7 @@ class FileSecureStore(
 
     private fun seal(plain: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, dataKey)
+        cipher.init(Cipher.ENCRYPT_MODE, currentDataKey())
         return cipher.iv + cipher.doFinal(plain)
     }
 
@@ -86,7 +108,7 @@ class FileSecureStore(
         val iv = blob.copyOfRange(0, GCM_IV_LENGTH)
         val ciphertext = blob.copyOfRange(GCM_IV_LENGTH, blob.size)
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, dataKey, GCMParameterSpec(GCM_TAG_BITS, iv))
+        cipher.init(Cipher.DECRYPT_MODE, currentDataKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
         return cipher.doFinal(ciphertext)
     }
 

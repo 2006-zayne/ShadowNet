@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,10 +35,10 @@ import com.shadownet.calculator.core.designsystem.components.ShadowButton
 import com.shadownet.calculator.core.designsystem.components.ShadowButtonVariant
 import com.shadownet.calculator.core.designsystem.components.ShadowMinTouchTarget
 import com.shadownet.calculator.core.designsystem.components.ShadowTextField
+import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
 import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
 import com.shadownet.calculator.core.designsystem.theme.ThemeMode
-import com.shadownet.calculator.core.designsystem.theme.ThemePreferenceManager
 import com.shadownet.calculator.feature.contacts.domain.ContactValidation
 import com.shadownet.calculator.feature.contacts.domain.TrustedContact
 
@@ -58,10 +59,10 @@ import com.shadownet.calculator.feature.contacts.domain.TrustedContact
 fun ContactEditorScreen(
     viewModel: ContactEditorViewModel,
     onDone: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onLock: (() -> Unit)? = null
 ) {
-    val context = LocalContext.current
-    val themeMode = remember { ThemePreferenceManager.getThemeMode(context) }
+    val themeMode = LocalThemeMode.current
     ShadowNetTheme(themeMode = themeMode) {
         ProtectedWindowEffect()
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -94,8 +95,19 @@ fun ContactEditorScreen(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.semantics { paneTitle = title }
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { paneTitle = title }
                     )
+                    if (onLock != null) {
+                        IconButton(onClick = onLock) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = "Lock private space",
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             },

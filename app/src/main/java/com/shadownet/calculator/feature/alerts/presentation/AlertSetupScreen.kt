@@ -38,9 +38,9 @@ import com.shadownet.calculator.core.designsystem.components.ShadowLoadingState
 import com.shadownet.calculator.core.designsystem.components.ShadowMinTouchTarget
 import com.shadownet.calculator.core.designsystem.components.ShadowSectionHeader
 import com.shadownet.calculator.core.designsystem.components.ShadowTextField
+import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
 import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
-import com.shadownet.calculator.core.designsystem.theme.ThemePreferenceManager
 import com.shadownet.calculator.feature.alerts.domain.AlertMessage
 import com.shadownet.calculator.feature.contacts.domain.TrustedContact
 
@@ -63,17 +63,19 @@ fun AlertSetupScreen(
     viewModel: AlertSetupViewModel,
     onReviewReady: (alertId: String) -> Unit,
     onManageContacts: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onLock: (() -> Unit)? = null
 ) {
-    val context = LocalContext.current
-    val themeMode = remember { ThemePreferenceManager.getThemeMode(context) }
+    val themeMode = LocalThemeMode.current
     ShadowNetTheme(themeMode = themeMode) {
         ProtectedWindowEffect()
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         val isPreparing by viewModel.isPreparing.collectAsStateWithLifecycle()
 
         Scaffold(
-            topBar = { AlertScreenHeader(title = "Prepare alert", onBack = onBack) },
+            topBar = {
+                AlertScreenHeader(title = "Prepare alert", onBack = onBack, onLock = onLock)
+            },
             bottomBar = {
                 Column(
                     modifier = Modifier

@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -45,10 +46,10 @@ import com.shadownet.calculator.core.designsystem.components.ShadowEmptyState
 import com.shadownet.calculator.core.designsystem.components.ShadowErrorState
 import com.shadownet.calculator.core.designsystem.components.ShadowLoadingState
 import com.shadownet.calculator.core.designsystem.components.ShadowMinTouchTarget
+import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
 import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
 import com.shadownet.calculator.core.designsystem.theme.ThemeMode
-import com.shadownet.calculator.core.designsystem.theme.ThemePreferenceManager
 import com.shadownet.calculator.feature.contacts.domain.TrustedContact
 
 /**
@@ -70,10 +71,10 @@ fun ContactsScreen(
     viewModel: ContactsViewModel,
     onAddContact: () -> Unit,
     onEditContact: (contactId: String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onLock: (() -> Unit)? = null
 ) {
-    val context = LocalContext.current
-    val themeMode = remember { ThemePreferenceManager.getThemeMode(context) }
+    val themeMode = LocalThemeMode.current
     ShadowNetTheme(themeMode = themeMode) {
         ProtectedWindowEffect()
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -81,7 +82,7 @@ fun ContactsScreen(
 
         Scaffold(
             topBar = {
-                ContactsHeader(title = "Trusted contacts", onBack = onBack)
+                ContactsHeader(title = "Trusted contacts", onBack = onBack, onLock = onLock)
             },
             bottomBar = {
                 Column(
@@ -159,7 +160,7 @@ fun ContactsScreen(
 }
 
 @Composable
-private fun ContactsHeader(title: String, onBack: () -> Unit) {
+private fun ContactsHeader(title: String, onBack: () -> Unit, onLock: (() -> Unit)? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -179,8 +180,19 @@ private fun ContactsHeader(title: String, onBack: () -> Unit) {
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.semantics { paneTitle = title }
+            modifier = Modifier
+                .weight(1f)
+                .semantics { paneTitle = title }
         )
+        if (onLock != null) {
+            IconButton(onClick = onLock) {
+                Icon(
+                    imageVector = Icons.Filled.Lock,
+                    contentDescription = "Lock private space",
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }

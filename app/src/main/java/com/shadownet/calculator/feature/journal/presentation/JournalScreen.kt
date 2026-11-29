@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -46,6 +47,8 @@ import com.shadownet.calculator.core.designsystem.components.ShadowEmptyState
 import com.shadownet.calculator.core.designsystem.components.ShadowErrorState
 import com.shadownet.calculator.core.designsystem.components.ShadowLoadingState
 import com.shadownet.calculator.core.designsystem.components.ShadowMinTouchTarget
+import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
+import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
 import com.shadownet.calculator.feature.journal.domain.IncidentEntry
 import java.text.SimpleDateFormat
@@ -71,11 +74,14 @@ fun JournalScreen(
     viewModel: JournalViewModel,
     onOpenEntry: (String) -> Unit,
     onNewEntry: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onLock: (() -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var pendingDelete by remember { mutableStateOf<IncidentEntry?>(null) }
+    val themeMode = LocalThemeMode.current
 
+    ShadowNetTheme(themeMode = themeMode) {
     ProtectedWindowEffect()
 
     Scaffold(
@@ -89,6 +95,16 @@ fun JournalScreen(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back"
                         )
+                    }
+                },
+                actions = {
+                    if (onLock != null) {
+                        IconButton(onClick = onLock) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = "Lock private space"
+                            )
+                        }
                     }
                 }
             )
@@ -139,6 +155,7 @@ fun JournalScreen(
                 )
             }
         }
+    }
     }
 }
 

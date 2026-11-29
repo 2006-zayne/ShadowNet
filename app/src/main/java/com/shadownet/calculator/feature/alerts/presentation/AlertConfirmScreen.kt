@@ -33,10 +33,10 @@ import com.shadownet.calculator.core.designsystem.components.ShadowCard
 import com.shadownet.calculator.core.designsystem.components.ShadowEmptyState
 import com.shadownet.calculator.core.designsystem.components.ShadowErrorState
 import com.shadownet.calculator.core.designsystem.components.ShadowSectionHeader
+import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
 import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
 import com.shadownet.calculator.core.designsystem.theme.ShadowShapes
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
-import com.shadownet.calculator.core.designsystem.theme.ThemePreferenceManager
 import com.shadownet.calculator.feature.alerts.domain.AlertState
 
 /**
@@ -57,10 +57,10 @@ fun AlertConfirmScreen(
     viewModel: AlertConfirmViewModel,
     onBack: () -> Unit,
     onDispatched: (alertId: String) -> Unit,
-    onCancelled: (alertId: String) -> Unit
+    onCancelled: (alertId: String) -> Unit,
+    onLock: (() -> Unit)? = null
 ) {
-    val context = LocalContext.current
-    val themeMode = remember { ThemePreferenceManager.getThemeMode(context) }
+    val themeMode = LocalThemeMode.current
     ShadowNetTheme(themeMode = themeMode) {
         ProtectedWindowEffect()
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -71,7 +71,9 @@ fun AlertConfirmScreen(
         val alertId = viewModel.alertId
 
         Scaffold(
-            topBar = { AlertScreenHeader(title = "Review alert", onBack = onBack) }
+            topBar = {
+                AlertScreenHeader(title = "Review alert", onBack = onBack, onLock = onLock)
+            }
         ) { padding ->
             Column(
                 modifier = Modifier

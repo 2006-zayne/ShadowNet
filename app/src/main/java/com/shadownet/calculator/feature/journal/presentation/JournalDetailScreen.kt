@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -37,6 +38,8 @@ import com.shadownet.calculator.core.designsystem.components.ShadowConfirmDialog
 import com.shadownet.calculator.core.designsystem.components.ShadowEmptyState
 import com.shadownet.calculator.core.designsystem.components.ShadowErrorState
 import com.shadownet.calculator.core.designsystem.components.ShadowLoadingState
+import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
+import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
 
 /**
@@ -46,6 +49,7 @@ import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
  * @param onEdit navigate to the editor in edit mode for this entry
  * @param onDeleted called after the entry was deleted (navigate back to journal)
  * @param onBack return to the previous destination
+ * @param onLock lock the session and return to the calculator
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,11 +57,14 @@ fun JournalDetailScreen(
     viewModel: JournalDetailViewModel,
     onEdit: (String) -> Unit,
     onDeleted: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onLock: (() -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var confirmDelete by remember { mutableStateOf(false) }
+    val themeMode = LocalThemeMode.current
 
+    ShadowNetTheme(themeMode = themeMode) {
     ProtectedWindowEffect()
 
     Scaffold(
@@ -85,6 +92,14 @@ fun JournalDetailScreen(
                             Icon(
                                 imageVector = Icons.Filled.Delete,
                                 contentDescription = "Delete entry"
+                            )
+                        }
+                    }
+                    if (onLock != null) {
+                        IconButton(onClick = onLock) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = "Lock private space"
                             )
                         }
                     }
@@ -162,5 +177,6 @@ fun JournalDetailScreen(
             },
             onDismiss = { confirmDelete = false }
         )
+    }
     }
 }

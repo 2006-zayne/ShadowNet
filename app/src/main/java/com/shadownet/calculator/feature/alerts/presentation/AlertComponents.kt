@@ -6,24 +6,22 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import com.shadownet.calculator.core.designsystem.components.ShadowMinTouchTarget
+import com.shadownet.calculator.core.designsystem.components.ShadowStatusChip
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
 import com.shadownet.calculator.core.designsystem.theme.ShadowStatusTone
-import com.shadownet.calculator.core.designsystem.theme.shadowStatusColors
 import com.shadownet.calculator.feature.alerts.domain.AlertState
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -50,36 +48,22 @@ internal fun alertStateTone(state: AlertState): ShadowStatusTone = when (state) 
     AlertState.CANCELLED -> ShadowStatusTone.NEUTRAL
 }
 
-/**
- * Status chip for alert records. Always renders a text label (never
- * color-only) using the shared [shadowStatusColors] tones.
- */
+/** Status chip for alert records. Delegates to the shared [ShadowStatusChip]. */
 @Composable
 internal fun AlertStateChip(state: AlertState, modifier: Modifier = Modifier) {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val (container, content) = shadowStatusColors(alertStateTone(state), isDark)
-    Surface(
-        modifier = modifier.semantics {
-            contentDescription = "Status: ${alertStateLabel(state)}"
-        },
-        color = container,
-        shape = MaterialTheme.shapes.small
-    ) {
-        Text(
-            text = alertStateLabel(state),
-            style = MaterialTheme.typography.labelLarge,
-            color = content,
-            modifier = Modifier.padding(
-                horizontal = ShadowSpacing.sm,
-                vertical = ShadowSpacing.xxs
-            )
-        )
-    }
+    ShadowStatusChip(
+        label = alertStateLabel(state),
+        tone = alertStateTone(state),
+        modifier = modifier
+    )
 }
 
-/** Simple protected-screen header: back button + pane-titled screen name. */
+/**
+ * Simple protected-screen header: back button + pane-titled screen name +
+ * optional lock action wired to the session authority by the host.
+ */
 @Composable
-internal fun AlertScreenHeader(title: String, onBack: () -> Unit) {
+internal fun AlertScreenHeader(title: String, onBack: () -> Unit, onLock: (() -> Unit)? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -99,8 +83,19 @@ internal fun AlertScreenHeader(title: String, onBack: () -> Unit) {
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.semantics { paneTitle = title }
+            modifier = Modifier
+                .weight(1f)
+                .semantics { paneTitle = title }
         )
+        if (onLock != null) {
+            IconButton(onClick = onLock) {
+                Icon(
+                    imageVector = Icons.Filled.Lock,
+                    contentDescription = "Lock private space",
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }

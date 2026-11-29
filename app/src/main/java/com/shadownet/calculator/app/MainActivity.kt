@@ -1,43 +1,59 @@
 package com.shadownet.calculator.app
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavController
-import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.shadownet.calculator.core.designsystem.components.ProtectedWindowEffect
-import com.shadownet.calculator.core.designsystem.components.ShadowButton
-import com.shadownet.calculator.core.designsystem.components.ShadowButtonVariant
-import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
+import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
 import com.shadownet.calculator.core.navigation.NavArgs
 import com.shadownet.calculator.core.navigation.RequireSession
 import com.shadownet.calculator.core.navigation.ShadowNetRoutes
+import com.shadownet.calculator.feature.alerts.presentation.AlertConfirmScreen
+import com.shadownet.calculator.feature.alerts.presentation.AlertConfirmViewModel
+import com.shadownet.calculator.feature.alerts.presentation.AlertSetupScreen
+import com.shadownet.calculator.feature.alerts.presentation.AlertSetupViewModel
+import com.shadownet.calculator.feature.alerts.presentation.AlertStatusScreen
+import com.shadownet.calculator.feature.alerts.presentation.AlertStatusViewModel
 import com.shadownet.calculator.feature.auth.presentation.PinEntryScreen
 import com.shadownet.calculator.feature.auth.presentation.PinEntryViewModel
 import com.shadownet.calculator.feature.auth.presentation.PinSetupScreen
 import com.shadownet.calculator.feature.auth.presentation.PinSetupViewModel
 import com.shadownet.calculator.feature.calculator.presentation.CalculatorScreen
 import com.shadownet.calculator.feature.calculator.presentation.CalculatorViewModel
+import com.shadownet.calculator.feature.contacts.presentation.ContactEditorScreen
+import com.shadownet.calculator.feature.contacts.presentation.ContactEditorViewModel
+import com.shadownet.calculator.feature.contacts.presentation.ContactsScreen
+import com.shadownet.calculator.feature.contacts.presentation.ContactsViewModel
+import com.shadownet.calculator.feature.journal.presentation.EntryEditorScreen
+import com.shadownet.calculator.feature.journal.presentation.EntryEditorViewModel
+import com.shadownet.calculator.feature.journal.presentation.JournalDetailScreen
+import com.shadownet.calculator.feature.journal.presentation.JournalDetailViewModel
+import com.shadownet.calculator.feature.journal.presentation.JournalScreen
+import com.shadownet.calculator.feature.journal.presentation.JournalViewModel
+import com.shadownet.calculator.feature.privacy.presentation.PrivacyScreen
+import com.shadownet.calculator.feature.privacy.presentation.PrivacyViewModel
+import com.shadownet.calculator.feature.resources.presentation.ResourcesScreen
+import com.shadownet.calculator.feature.resources.presentation.ResourcesViewModel
+import com.shadownet.calculator.feature.workspace.presentation.WorkspaceScreen
+import com.shadownet.calculator.feature.workspace.presentation.WorkspaceViewModel
+import com.shadownet.calculator.feature.workspace.presentation.WorkspaceViewModelFactory
 
 /**
  * Single-activity host for Shadow Net.
@@ -58,7 +74,10 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             CompositionLocalProvider(LocalAppDependencies provides dependencies) {
-                ShadowNetNavHost(dependencies = dependencies)
+                val themeMode by dependencies.themePreferenceStore.mode.collectAsState()
+                CompositionLocalProvider(LocalThemeMode provides themeMode) {
+                    ShadowNetNavHost(dependencies = dependencies)
+                }
             }
         }
     }
@@ -82,6 +101,7 @@ private val PROTECTED_ROUTES = setOf(
     ShadowNetRoutes.ALERT_STATUS,
     ShadowNetRoutes.JOURNAL,
     ShadowNetRoutes.JOURNAL_DETAIL,
+    ShadowNetRoutes.JOURNAL_EDITOR,
     ShadowNetRoutes.RESOURCES,
     ShadowNetRoutes.PRIVACY
 )
@@ -130,74 +150,294 @@ private fun ShadowNetNavHost(dependencies: AppDependencies) {
             PinEntryDestination(navController)
         }
 
-        // --- Protected destinations ---
-        // TEMPORARY (Agent 02): feature screens are delivered by Agents 03–05 and
-        // registered by Agent 06. Each route below already enforces RequireSession +
-        // ProtectedWindowEffect and shows an honest pending placeholder so the guard
-        // contract is exercised end-to-end before integration.
-        guardedPlaceholder(
-            navController = navController,
-            dependencies = dependencies,
-            route = ShadowNetRoutes.WORKSPACE,
-            title = "Private space"
-        )
-        guardedPlaceholder(
-            navController = navController,
-            dependencies = dependencies,
-            route = ShadowNetRoutes.CONTACTS,
-            title = "Trusted contacts"
-        )
-        guardedPlaceholder(
-            navController = navController,
-            dependencies = dependencies,
-            route = ShadowNetRoutes.CONTACT_EDIT,
-            title = "Contact editor",
+        // --- Protected workspace (Agent 03) ---
+        composable(ShadowNetRoutes.WORKSPACE) {
+            GuardedDestination(navController, dependencies) {
+                val viewModel: WorkspaceViewModel = viewModel(
+                    factory = remember {
+                        WorkspaceViewModelFactory(
+                            trustedContactRepository = dependencies.trustedContactRepository,
+                            incidentJournalRepository = dependencies.incidentJournalRepository,
+                            pendingAlertStore = dependencies.pendingAlertStore
+                        )
+                    }
+                )
+                WorkspaceScreen(
+                    viewModel = viewModel,
+                    onLock = { lockAndReturnToCalculator(navController, dependencies) },
+                    onNavigateToContacts = { navController.navigate(ShadowNetRoutes.CONTACTS) },
+                    onNavigateToAlertSetup = { navController.navigate(ShadowNetRoutes.ALERT_SETUP) },
+                    onNavigateToAlertStatus = { navController.navigate(ShadowNetRoutes.ALERT_STATUS) },
+                    onNavigateToJournal = { navController.navigate(ShadowNetRoutes.JOURNAL) },
+                    onNavigateToResources = { navController.navigate(ShadowNetRoutes.RESOURCES) },
+                    onNavigateToPrivacy = { navController.navigate(ShadowNetRoutes.PRIVACY) }
+                )
+            }
+        }
+
+        // --- Trusted contacts (Agent 04) ---
+        composable(ShadowNetRoutes.CONTACTS) {
+            GuardedDestination(navController, dependencies) {
+                val viewModel: ContactsViewModel = viewModel(
+                    factory = remember {
+                        viewModelFactory {
+                            initializer {
+                                ContactsViewModel(dependencies.trustedContactRepository)
+                            }
+                        }
+                    }
+                )
+                ContactsScreen(
+                    viewModel = viewModel,
+                    onAddContact = { navController.navigate(ShadowNetRoutes.CONTACT_EDIT) },
+                    onEditContact = { contactId ->
+                        navController.navigate(
+                            "${ShadowNetRoutes.CONTACT_EDIT}?${NavArgs.CONTACT_ID}=$contactId"
+                        )
+                    },
+                    onBack = { navController.popBackStack() },
+                    onLock = { lockAndReturnToCalculator(navController, dependencies) }
+                )
+            }
+        }
+        composable(
+            route = "${ShadowNetRoutes.CONTACT_EDIT}?${NavArgs.CONTACT_ID}={${NavArgs.CONTACT_ID}}",
             arguments = listOf(optionalStringArg(NavArgs.CONTACT_ID))
-        )
-        guardedPlaceholder(
-            navController = navController,
-            dependencies = dependencies,
-            route = ShadowNetRoutes.ALERT_SETUP,
-            title = "Send alert"
-        )
-        guardedPlaceholder(
-            navController = navController,
-            dependencies = dependencies,
-            route = ShadowNetRoutes.ALERT_CONFIRM,
-            title = "Review alert"
-        )
-        guardedPlaceholder(
-            navController = navController,
-            dependencies = dependencies,
-            route = ShadowNetRoutes.ALERT_STATUS,
-            title = "Alert status",
+        ) { backStackEntry ->
+            GuardedDestination(navController, dependencies) {
+                val contactId = backStackEntry.arguments?.getString(NavArgs.CONTACT_ID)
+                val viewModel: ContactEditorViewModel = viewModel(
+                    factory = remember(contactId) {
+                        viewModelFactory {
+                            initializer {
+                                ContactEditorViewModel(
+                                    contactId = contactId,
+                                    repository = dependencies.trustedContactRepository
+                                )
+                            }
+                        }
+                    }
+                )
+                ContactEditorScreen(
+                    viewModel = viewModel,
+                    onDone = { navController.popBackStack() },
+                    onBack = { navController.popBackStack() },
+                    onLock = { lockAndReturnToCalculator(navController, dependencies) }
+                )
+            }
+        }
+
+        // --- Alert workflow (Agent 04) ---
+        composable(ShadowNetRoutes.ALERT_SETUP) {
+            GuardedDestination(navController, dependencies) {
+                val viewModel: AlertSetupViewModel = viewModel(
+                    factory = remember {
+                        viewModelFactory {
+                            initializer {
+                                AlertSetupViewModel(
+                                    trustedContacts = dependencies.trustedContactRepository,
+                                    alertStore = dependencies.pendingAlertStore
+                                )
+                            }
+                        }
+                    }
+                )
+                AlertSetupScreen(
+                    viewModel = viewModel,
+                    onReviewReady = { alertId ->
+                        navController.navigate(
+                            "${ShadowNetRoutes.ALERT_CONFIRM}?${NavArgs.ALERT_ID}=$alertId"
+                        )
+                    },
+                    onManageContacts = { navController.navigate(ShadowNetRoutes.CONTACTS) },
+                    onBack = { navController.popBackStack() },
+                    onLock = { lockAndReturnToCalculator(navController, dependencies) }
+                )
+            }
+        }
+        composable(
+            route = "${ShadowNetRoutes.ALERT_CONFIRM}?${NavArgs.ALERT_ID}={${NavArgs.ALERT_ID}}",
             arguments = listOf(optionalStringArg(NavArgs.ALERT_ID))
-        )
-        guardedPlaceholder(
-            navController = navController,
-            dependencies = dependencies,
-            route = ShadowNetRoutes.JOURNAL,
-            title = "Incident journal"
-        )
-        guardedPlaceholder(
-            navController = navController,
-            dependencies = dependencies,
-            route = ShadowNetRoutes.JOURNAL_DETAIL,
-            title = "Journal entry",
+        ) { backStackEntry ->
+            GuardedDestination(navController, dependencies) {
+                val alertId = backStackEntry.arguments?.getString(NavArgs.ALERT_ID) ?: ""
+                val viewModel: AlertConfirmViewModel = viewModel(
+                    factory = remember(alertId) {
+                        viewModelFactory {
+                            initializer {
+                                AlertConfirmViewModel(
+                                    alertId = alertId,
+                                    alertStore = dependencies.pendingAlertStore,
+                                    transport = dependencies.simulatedAlertTransport,
+                                    workflow = dependencies.alertWorkflow
+                                )
+                            }
+                        }
+                    }
+                )
+                AlertConfirmScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() },
+                    onDispatched = { dispatchedId ->
+                        navController.navigate(
+                            "${ShadowNetRoutes.ALERT_STATUS}?${NavArgs.ALERT_ID}=$dispatchedId"
+                        ) {
+                            popUpTo(ShadowNetRoutes.ALERT_SETUP)
+                        }
+                    },
+                    onCancelled = { cancelledId ->
+                        navController.navigate(
+                            "${ShadowNetRoutes.ALERT_STATUS}?${NavArgs.ALERT_ID}=$cancelledId"
+                        )
+                    },
+                    onLock = { lockAndReturnToCalculator(navController, dependencies) }
+                )
+            }
+        }
+        composable(
+            route = "${ShadowNetRoutes.ALERT_STATUS}?${NavArgs.ALERT_ID}={${NavArgs.ALERT_ID}}",
+            arguments = listOf(optionalStringArg(NavArgs.ALERT_ID))
+        ) { backStackEntry ->
+            GuardedDestination(navController, dependencies) {
+                val alertId = backStackEntry.arguments?.getString(NavArgs.ALERT_ID)
+                val viewModel: AlertStatusViewModel = viewModel(
+                    factory = remember(alertId) {
+                        viewModelFactory {
+                            initializer {
+                                AlertStatusViewModel(
+                                    alertId = alertId,
+                                    alertStore = dependencies.pendingAlertStore,
+                                    transport = dependencies.simulatedAlertTransport,
+                                    workflow = dependencies.alertWorkflow
+                                )
+                            }
+                        }
+                    }
+                )
+                AlertStatusScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() },
+                    onLock = { lockAndReturnToCalculator(navController, dependencies) }
+                )
+            }
+        }
+
+        // --- Incident journal (Agent 05) ---
+        composable(ShadowNetRoutes.JOURNAL) {
+            GuardedDestination(navController, dependencies) {
+                val viewModel: JournalViewModel = viewModel(
+                    factory = remember {
+                        JournalViewModel.factory(dependencies.incidentJournalRepository)
+                    }
+                )
+                JournalScreen(
+                    viewModel = viewModel,
+                    onOpenEntry = { entryId ->
+                        navController.navigate(
+                            "${ShadowNetRoutes.JOURNAL_DETAIL}?${NavArgs.ENTRY_ID}=$entryId"
+                        )
+                    },
+                    onNewEntry = { navController.navigate(ShadowNetRoutes.JOURNAL_EDITOR) },
+                    onBack = { navController.popBackStack() },
+                    onLock = { lockAndReturnToCalculator(navController, dependencies) }
+                )
+            }
+        }
+        composable(
+            route = "${ShadowNetRoutes.JOURNAL_DETAIL}?${NavArgs.ENTRY_ID}={${NavArgs.ENTRY_ID}}",
             arguments = listOf(optionalStringArg(NavArgs.ENTRY_ID))
-        )
-        guardedPlaceholder(
-            navController = navController,
-            dependencies = dependencies,
-            route = ShadowNetRoutes.RESOURCES,
-            title = "Support resources"
-        )
-        guardedPlaceholder(
-            navController = navController,
-            dependencies = dependencies,
-            route = ShadowNetRoutes.PRIVACY,
-            title = "Privacy settings"
-        )
+        ) { backStackEntry ->
+            GuardedDestination(navController, dependencies) {
+                val entryId = backStackEntry.arguments?.getString(NavArgs.ENTRY_ID) ?: ""
+                val viewModel: JournalDetailViewModel = viewModel(
+                    factory = remember(entryId) {
+                        JournalDetailViewModel.factory(
+                            entryId = entryId,
+                            repository = dependencies.incidentJournalRepository
+                        )
+                    }
+                )
+                JournalDetailScreen(
+                    viewModel = viewModel,
+                    onEdit = { editedId ->
+                        navController.navigate(
+                            "${ShadowNetRoutes.JOURNAL_EDITOR}?${NavArgs.ENTRY_ID}=$editedId"
+                        )
+                    },
+                    onDeleted = { navController.popBackStack() },
+                    onBack = { navController.popBackStack() },
+                    onLock = { lockAndReturnToCalculator(navController, dependencies) }
+                )
+            }
+        }
+        composable(
+            route = "${ShadowNetRoutes.JOURNAL_EDITOR}?${NavArgs.ENTRY_ID}={${NavArgs.ENTRY_ID}}",
+            arguments = listOf(optionalStringArg(NavArgs.ENTRY_ID))
+        ) { backStackEntry ->
+            GuardedDestination(navController, dependencies) {
+                val entryId = backStackEntry.arguments?.getString(NavArgs.ENTRY_ID)
+                val viewModel: EntryEditorViewModel = viewModel(
+                    factory = remember(entryId) {
+                        EntryEditorViewModel.factory(
+                            entryId = entryId,
+                            repository = dependencies.incidentJournalRepository
+                        )
+                    }
+                )
+                EntryEditorScreen(
+                    viewModel = viewModel,
+                    onSaved = { navController.popBackStack() },
+                    onCancel = { navController.popBackStack() },
+                    onLock = { lockAndReturnToCalculator(navController, dependencies) }
+                )
+            }
+        }
+
+        // --- Support resources (Agent 05) ---
+        composable(ShadowNetRoutes.RESOURCES) {
+            GuardedDestination(navController, dependencies) {
+                val viewModel: ResourcesViewModel = viewModel(
+                    factory = remember {
+                        ResourcesViewModel.factory(dependencies.supportResourceRepository)
+                    }
+                )
+                ResourcesScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() },
+                    onLock = { lockAndReturnToCalculator(navController, dependencies) }
+                )
+            }
+        }
+
+        // --- Privacy settings (Agent 05) ---
+        composable(ShadowNetRoutes.PRIVACY) {
+            GuardedDestination(navController, dependencies) {
+                val viewModel: PrivacyViewModel = viewModel(
+                    factory = remember {
+                        PrivacyViewModel.factory(
+                            appDataController = dependencies.appDataController,
+                            themeGateway = dependencies.themePreferenceGateway,
+                            pinCredentialStore = dependencies.pinCredentialStore,
+                            // The wipe locks the session first, which navigates
+                            // away and can clear this ViewModel — run it on the
+                            // application scope so deletion always completes.
+                            deletionScope = dependencies.appScope,
+                            onPrivateDataWiped = {
+                                navigateToCalculatorOnMain(navController)
+                            }
+                        )
+                    }
+                )
+                PrivacyScreen(
+                    viewModel = viewModel,
+                    onDeletedAllPrivateData = {
+                        navigateToCalculatorOnMain(navController)
+                    },
+                    onBack = { navController.popBackStack() },
+                    onLock = { lockAndReturnToCalculator(navController, dependencies) }
+                )
+            }
+        }
     }
 }
 
@@ -207,6 +447,40 @@ private fun optionalStringArg(key: String): androidx.navigation.NamedNavArgument
         nullable = true
         defaultValue = null
     }
+
+/**
+ * Wraps one protected destination in [RequireSession] + [ProtectedWindowEffect].
+ * While the session is LOCKED nothing sensitive composes and the guard routes to
+ * AUTH; [ProtectedWindowEffect] is reference-counted so feature screens that also
+ * apply it cannot clear protection early.
+ */
+@Composable
+private fun GuardedDestination(
+    navController: NavController,
+    dependencies: AppDependencies,
+    content: @Composable () -> Unit
+) {
+    val sessionState by dependencies.sessionManager.state.collectAsState()
+    RequireSession(
+        sessionState = sessionState,
+        onRequireAuth = {
+            // Only redirect when a protected destination is actually on top;
+            // avoids redirect loops while the calculator or auth is showing.
+            val current = navController.currentBackStackEntry?.destination?.route
+            if (current != null &&
+                current != ShadowNetRoutes.CALCULATOR &&
+                current != ShadowNetRoutes.AUTH &&
+                current != ShadowNetRoutes.PIN_SETUP &&
+                current != ShadowNetRoutes.PIN_CONFIRM
+            ) {
+                navController.navigate(ShadowNetRoutes.AUTH) { launchSingleTop = true }
+            }
+        }
+    ) {
+        ProtectedWindowEffect()
+        content()
+    }
+}
 
 /** Explicit lock action shared by protected surfaces: leave to calculator, then lock. */
 private fun lockAndReturnToCalculator(navController: NavController, dependencies: AppDependencies) {
@@ -221,6 +495,25 @@ private fun returnToCalculator(navController: NavController) {
     if (!navController.popBackStack(ShadowNetRoutes.CALCULATOR, inclusive = false)) {
         navController.navigate(ShadowNetRoutes.CALCULATOR) {
             popUpTo(0) { inclusive = true }
+        }
+    }
+}
+
+/**
+ * Post-wipe navigation. May be invoked from the application coroutine scope
+ * (deletion continues after the privacy ViewModel is cleared), so hop to the
+ * main thread before touching the NavController.
+ */
+private fun navigateToCalculatorOnMain(navController: NavController) {
+    if (Looper.myLooper() == Looper.getMainLooper()) {
+        navController.navigate(ShadowNetRoutes.CALCULATOR) {
+            popUpTo(0) { inclusive = true }
+        }
+    } else {
+        Handler(Looper.getMainLooper()).post {
+            navController.navigate(ShadowNetRoutes.CALCULATOR) {
+                popUpTo(0) { inclusive = true }
+            }
         }
     }
 }
@@ -262,8 +555,11 @@ private fun PinEntryDestination(navController: NavController) {
         viewModel = viewModel,
         sessionState = dependencies.sessionManager.state,
         onAuthenticated = {
+            // destination.route is the route PATTERN (e.g. "contacts/edit?contactId={contactId}"),
+            // so compare on the base route before any query string.
             val previousRoute =
                 navController.previousBackStackEntry?.destination?.route
+                    ?.substringBefore('?')
             if (previousRoute != null && previousRoute in PROTECTED_ROUTES) {
                 // Guard redirected an interrupted protected destination: pop back to it.
                 navController.popBackStack()
@@ -276,80 +572,4 @@ private fun PinEntryDestination(navController: NavController) {
         },
         onReturnToCalculator = { returnToCalculator(navController) }
     )
-}
-
-/**
- * Registers one protected route wrapped in [RequireSession] + [ProtectedWindowEffect].
- * While Agents 03–05 deliver their screens this renders [TemporaryProtectedPlaceholder];
- * Agent 06 replaces the placeholder call with the real screen at integration.
- */
-private fun NavGraphBuilder.guardedPlaceholder(
-    navController: NavController,
-    dependencies: AppDependencies,
-    route: String,
-    title: String,
-    arguments: List<androidx.navigation.NamedNavArgument> = emptyList()
-) {
-    composable(route, arguments = arguments) {
-        val sessionState by dependencies.sessionManager.state.collectAsState()
-        RequireSession(
-            sessionState = sessionState,
-            onRequireAuth = {
-                // Only redirect when a protected destination is actually on top;
-                // avoids redirect loops while the calculator or auth is showing.
-                val current = navController.currentBackStackEntry?.destination?.route
-                if (current != null &&
-                    current != ShadowNetRoutes.CALCULATOR &&
-                    current != ShadowNetRoutes.AUTH
-                ) {
-                    navController.navigate(ShadowNetRoutes.AUTH) { launchSingleTop = true }
-                }
-            }
-        ) {
-            ProtectedWindowEffect()
-            TemporaryProtectedPlaceholder(
-                title = title,
-                onLock = { lockAndReturnToCalculator(navController, dependencies) }
-            )
-        }
-    }
-}
-
-/**
- * TEMPORARY integration placeholder (Agent 02). Rendered only inside RequireSession,
- * so unauthorized users never see it. Agent 06 removes this composable and wires the
- * real feature screens delivered by Agents 03–05.
- */
-@Composable
-private fun TemporaryProtectedPlaceholder(
-    title: String,
-    onLock: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    ShadowNetTheme {
-        androidx.compose.foundation.layout.Column(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(24.dp)
-                .semantics { paneTitle = title }
-        ) {
-            androidx.compose.material3.Text(
-                text = title,
-                style = androidx.compose.material3.MaterialTheme.typography.titleLarge
-            )
-            androidx.compose.material3.Text(
-                text = "This private area is being integrated and is not available yet.",
-                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-            androidx.compose.foundation.layout.Spacer(
-                modifier = Modifier.weight(1f)
-            )
-            ShadowButton(
-                text = "Lock",
-                onClick = onLock,
-                variant = ShadowButtonVariant.DANGER
-            )
-        }
-    }
 }

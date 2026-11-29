@@ -50,34 +50,41 @@ class SecureStoreIncidentJournalRepository(
         _entries.value.firstOrNull { it.id == id }
     }
 
-    override suspend fun upsert(entry: IncidentEntry) = mutex.withLock {
-        ensureLoaded()
-        if (entry.updatedAtEpochMs < lastWipeEpochMs) {
-            // Stale write from before a privacy wipe; drop it rather than
-            // recreating deleted private data.
-            return@withLock
+    override suspend fun upsert(entry: IncidentEntry) {
+        // Snapshot the wipe generation: a privacy wipe landing mid-save must not
+        // let this write recreate deleted entries (complements the timestamp
+        // guard below, which covers same-process ordering only).
+        val generation = store.wipeGeneration()
+        mutex.withLock {
+            ensureLoaded()
+            if (store.wipeGeneration() != generation) return@withLock
+            if (entry.updatedAtEpochMs < lastWipeEpochMs) {
+                // Stale write from before a privacy wipe; drop it rather than
+                // recreating deleted private data.
+                return@withLock
+            }
+            val now = System.currentTimeMillis()
+            val normalized = if (entry.id.isBlank()) {
+                entry.copy(
+                    id = java.util.UUID.randomUUID().toString(),
+                    title = entry.title.trim(),
+                    notes = entry.notes.trim(),
+                    createdAtEpochMs = now,
+                    updatedAtEpochMs = now
+                )
+            } else {
+                val existing = _entries.value.firstOrNull { it.id == entry.id }
+                entry.copy(
+                    title = entry.title.trim(),
+                    notes = entry.notes.trim(),
+                    createdAtEpochMs = existing?.createdAtEpochMs ?: entry.createdAtEpochMs,
+                    updatedAtEpochMs = now
+                )
+            }
+            val updated = _entries.value
+                .filterNot { it.id == normalized.id } + normalized
+            commit(updated)
         }
-        val now = System.currentTimeMillis()
-        val normalized = if (entry.id.isBlank()) {
-            entry.copy(
-                id = java.util.UUID.randomUUID().toString(),
-                title = entry.title.trim(),
-                notes = entry.notes.trim(),
-                createdAtEpochMs = now,
-                updatedAtEpochMs = now
-            )
-        } else {
-            val existing = _entries.value.firstOrNull { it.id == entry.id }
-            entry.copy(
-                title = entry.title.trim(),
-                notes = entry.notes.trim(),
-                createdAtEpochMs = existing?.createdAtEpochMs ?: entry.createdAtEpochMs,
-                updatedAtEpochMs = now
-            )
-        }
-        val updated = _entries.value
-            .filterNot { it.id == normalized.id } + normalized
-        commit(updated)
     }
 
     override suspend fun delete(id: String) = mutex.withLock {

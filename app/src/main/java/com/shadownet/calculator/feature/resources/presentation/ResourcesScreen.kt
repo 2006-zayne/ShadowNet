@@ -31,8 +31,11 @@ import com.shadownet.calculator.core.designsystem.components.ProtectedWindowEffe
 import com.shadownet.calculator.core.designsystem.components.ShadowCard
 import com.shadownet.calculator.core.designsystem.components.ShadowEmptyState
 import com.shadownet.calculator.core.designsystem.components.ShadowErrorState
+import androidx.compose.material.icons.filled.Lock
 import com.shadownet.calculator.core.designsystem.components.ShadowLoadingState
 import com.shadownet.calculator.core.designsystem.components.ShadowSectionHeader
+import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
+import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
 import com.shadownet.calculator.feature.resources.data.BundledSupportResourceRepository
 import com.shadownet.calculator.feature.resources.domain.SupportResource
@@ -53,15 +56,19 @@ private fun categoryLabel(category: SupportResource.Category): String = when (ca
  *
  * @param viewModel created via [ResourcesViewModel.factory].
  * @param onBack return to the previous destination.
+ * @param onLock lock the session and return to the calculator.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ResourcesScreen(
     viewModel: ResourcesViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onLock: (() -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val themeMode = LocalThemeMode.current
 
+    ShadowNetTheme(themeMode = themeMode) {
     ProtectedWindowEffect()
 
     Scaffold(
@@ -75,6 +82,16 @@ fun ResourcesScreen(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back"
                         )
+                    }
+                },
+                actions = {
+                    if (onLock != null) {
+                        IconButton(onClick = onLock) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = "Lock private space"
+                            )
+                        }
                     }
                 }
             )
@@ -116,6 +133,7 @@ fun ResourcesScreen(
                 }
             }
         }
+    }
     }
 }
 

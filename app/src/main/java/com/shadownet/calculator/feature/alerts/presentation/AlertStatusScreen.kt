@@ -30,9 +30,9 @@ import com.shadownet.calculator.core.designsystem.components.ShadowEmptyState
 import com.shadownet.calculator.core.designsystem.components.ShadowErrorState
 import com.shadownet.calculator.core.designsystem.components.ShadowLoadingState
 import com.shadownet.calculator.core.designsystem.components.ShadowSectionHeader
+import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
 import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
-import com.shadownet.calculator.core.designsystem.theme.ThemePreferenceManager
 import com.shadownet.calculator.feature.alerts.domain.AlertRecord
 import com.shadownet.calculator.feature.alerts.domain.AlertState
 
@@ -51,10 +51,10 @@ import com.shadownet.calculator.feature.alerts.domain.AlertState
 @Composable
 fun AlertStatusScreen(
     viewModel: AlertStatusViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onLock: (() -> Unit)? = null
 ) {
-    val context = LocalContext.current
-    val themeMode = remember { ThemePreferenceManager.getThemeMode(context) }
+    val themeMode = LocalThemeMode.current
     ShadowNetTheme(themeMode = themeMode) {
         ProtectedWindowEffect()
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -64,7 +64,9 @@ fun AlertStatusScreen(
         var cancelTarget by remember { mutableStateOf<AlertRecord?>(null) }
 
         Scaffold(
-            topBar = { AlertScreenHeader(title = "Alert status", onBack = onBack) }
+            topBar = {
+                AlertScreenHeader(title = "Alert status", onBack = onBack, onLock = onLock)
+            }
         ) { padding ->
             when {
                 uiState.isLoading -> ShadowLoadingState(message = "Loading alert status")

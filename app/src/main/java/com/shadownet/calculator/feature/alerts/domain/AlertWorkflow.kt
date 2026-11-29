@@ -171,6 +171,24 @@ class AlertWorkflow(
         transition(alertId, cancellableStates, AlertState.CANCELLED)
 
     /**
+     * Cancels every record in a cancellable state (DRAFT/PREPARING/QUEUED/SENDING).
+     * Used by the privacy "delete all private data" flow so no pending simulated
+     * dispatch can complete against records that are about to be wiped. Returns
+     * the number of records transitioned to CANCELLED. In-flight transport calls
+     * cannot resurrect a record: terminal transitions only apply from SENDING and
+     * the store is cleared immediately afterwards by the caller.
+     */
+    suspend fun cancelAllPending(): Int {
+        val cancellable = store.observeRecords().first()
+            .filter { it.state in cancellableStates }
+        var cancelled = 0
+        cancellable.forEach { record ->
+            if (cancel(record.alertId)) cancelled++
+        }
+        return cancelled
+    }
+
+    /**
      * Explicit foreground/retry action that drains the persisted queue.
      * Dispatches every QUEUED record through the (simulated) transport.
      * Returns the number of records attempted. Never called automatically.

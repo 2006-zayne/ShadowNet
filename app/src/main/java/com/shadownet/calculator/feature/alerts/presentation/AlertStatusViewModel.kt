@@ -33,10 +33,15 @@ class AlertStatusViewModel(
     private val alertId: String?,
     private val alertStore: PendingAlertStore,
     transport: AlertTransport = SimulatedAlertTransport(),
-    ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /**
+     * Optional shared workflow owner (see [AlertConfirmViewModel]). Production
+     * wiring passes the application-scoped instance from `AppDependencies`.
+     */
+    workflow: AlertWorkflow? = null
 ) : ViewModel() {
 
-    private val workflow = AlertWorkflow(alertStore, transport)
+    private val workflow = workflow ?: AlertWorkflow(alertStore, transport)
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     private val _uiState = MutableStateFlow(AlertStatusUiState())

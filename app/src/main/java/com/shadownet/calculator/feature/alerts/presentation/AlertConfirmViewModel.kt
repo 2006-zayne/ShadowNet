@@ -40,10 +40,16 @@ class AlertConfirmViewModel(
     val alertId: String,
     private val alertStore: PendingAlertStore,
     transport: AlertTransport = SimulatedAlertTransport(),
-    ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /**
+     * Optional shared workflow owner. Production wiring passes the
+     * application-scoped instance from `AppDependencies` so in-flight dispatch
+     * tracking is coordinated across screens; tests may omit it.
+     */
+    workflow: AlertWorkflow? = null
 ) : ViewModel() {
 
-    private val workflow = AlertWorkflow(alertStore, transport)
+    private val workflow = workflow ?: AlertWorkflow(alertStore, transport)
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     private val _uiState = MutableStateFlow(AlertConfirmUiState())
@@ -84,7 +90,7 @@ class AlertConfirmViewModel(
                                 },
                                 message = record.messagePreview,
                                 isSending = record.state in IN_FLIGHT_STATES ||
-                                    workflow.isDispatching(alertId)
+                                    this@AlertConfirmViewModel.workflow.isDispatching(alertId)
                             )
                         }
                     }

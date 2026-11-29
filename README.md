@@ -1,115 +1,106 @@
-# ShadowNet Protocol
+# Shadow Net
 
-ShadowNet is an Android-based survivor-assistance project whose public-facing interface is a
-scientific calculator. This repository currently contains the **WP1 engineering foundation** and
-the **WP2 accessibility implementation**, along with the existing calculator prototype. It does
-**not** yet contain a protected mode, real authentication, trusted-responder features or emergency
-alerting.
+Shadow Net is an Android survivor-support **academic prototype** whose public-facing interface is a
+scientific calculator. Behind a user-created PIN it provides a private workspace: trusted contacts,
+a simulated alert pipeline, a local incident journal, bundled support resources and privacy controls.
 
-## Current status
+> This is a demonstration build for academic submission (30 November 2026). It is **not** a certified
+> emergency-response or survivor-safety system. Alerts are simulated — nothing is sent anywhere.
 
-- Engineering foundation: **WP1 implemented**, with physical-device and GitHub CI verification outstanding.
-- Accessibility: **WP2 implemented for engineering acceptance**, with TalkBack/Switch Access/font-scaling verification on a device or emulator outstanding.
-- Protected features, onboarding, SOS messaging, location, evidence capture and backend services:
-  **not implemented**.
-- Threat model and security architecture are **design documents only**. They are not evidence of
-  deployed security controls and have not been independently reviewed.
+## Features
+
+- **Decoy calculator** — full scientific calculator with history; the public face of the app.
+- **PIN onboarding & authentication** — user-created 6–8 digit PIN, confirmation step, salted/verifier
+  credential storage (Keystore-backed blob protection), persistent failed-attempt throttling with
+  lockout, 180-second idle locking, background/process-death locking.
+- **Protected workspace** — dashboard with live counts from encrypted local stores.
+- **Trusted contacts** — create, edit, delete fictional contacts; encrypted on-device storage.
+- **Alert workflow** — recipient selection, editable message, review, simulated send, delivery status,
+  history, retry and cancellation. `SimulatedAlertTransport` only — no network, SMS or Firebase.
+- **Incident journal** — create/read/edit/delete private entries with date/time; encrypted storage.
+- **Support resources** — bundled demonstration content, clearly labeled "Demo content".
+- **Privacy controls** — theme selection (system/light/dark), full private-data deletion with verified
+  wipe, backup and device-transfer exclusion.
+- **Window security** — `FLAG_SECURE` on every protected surface (reference-counted across the
+  navigation guard and screens).
 
 ## Technology stack
 
-| Area | Current choice |
+| Area | Choice |
 |---|---|
 | Language | Kotlin 2.0.21 |
 | UI | Jetpack Compose, Material 3 |
-| Platform | Native Android, minSdk 24, compile/targetSdk 35 |
+| Platform | Native Android, minSdk 24, target/compileSdk 35 |
 | Build | Gradle wrapper 8.13, Android Gradle Plugin 8.7.2 |
-| State | `StateFlow`-backed ViewModel |
-| Math engine | Existing pure Kotlin expression parser |
-| Tests | JUnit 4 unit tests; Compose UI instrumentation tests |
-| CI | GitHub Actions, wrapper-only build |
-
-## Development prerequisites
-
-- Linux or another standard development environment with Bash.
-- JDK 17+ (verified locally with JetBrains Runtime 21). Set `JAVA_HOME` if `java` is not on `PATH`.
-- Android SDK with platform 35, build-tools and platform-tools (`adb`).
-- A `local.properties` file containing your local SDK path. It is intentionally untracked:
-
-```properties
-sdk.dir=/absolute/path/to/Android/Sdk
-```
-
-The project uses the checked-in Gradle wrapper. Do not use a globally installed Gradle.
+| Architecture | Single-activity, Navigation-Compose, manual DI (`AppDependencies`), `StateFlow` ViewModels |
+| Security | Android Keystore AES blob protection, salted PIN verifier, encrypted `SecureStore`, `FLAG_SECURE` |
+| Alerts | `AlertWorkflow` state machine + `SimulatedAlertTransport` (no I/O) |
+| Tests | JUnit 4 unit tests (153), Compose instrumentation tests (compile-verified) |
 
 ## Build
 
 ```bash
-export JAVA_HOME=/path/to/jdk-21
-./gradlew --version
-./gradlew clean
+export JAVA_HOME=$HOME/.jdks/jbr-21.0.11   # JBR 21 required; system JDK may be incompatible
 ./gradlew assembleDebug
 ```
 
-The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+Requires `local.properties` with `sdk.dir=/path/to/Android/Sdk` (untracked).
 
-## Test and lint
+Output: `app/build/outputs/apk/debug/app-debug.apk`
+(package `com.shadownet.calculator`, versionName `1.0.0`).
+
+## Test
 
 ```bash
-./gradlew testDebugUnitTest
-./gradlew lintDebug
-./gradlew :app:assembleDebugAndroidTest
+./gradlew testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
+./gradlew connectedDebugAndroidTest   # requires a device/emulator
 ```
 
-Unit tests cover the expression engine and calculator state regressions. Compose instrumentation
-tests require a connected device or emulator:
+Latest integrated result: **153 unit tests, 0 failures**; lint clean.
+
+## Install
 
 ```bash
-./gradlew connectedDebugAndroidTest
-```
-
-WP1 does not claim full accessibility compliance. The shared accessibility foundation and
-semantics tests are the starting point for the WP2 accessibility audit.
-
-## Deploy to a device
-
-```bash
-./deploy_to_device.sh
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+# or
 ./deploy_to_device.sh --device <adb-serial>
 ```
 
-The script uses `./gradlew` exclusively, detects `adb` and the Android SDK, requires an explicit
-device when several are connected, builds before installing, and never uninstalls the app or
-clears device data. A failed build stops before installation.
+## Demonstration
+
+See `docs/shadownet/submission-sprint/integration/17_SUBMISSION_DEMONSTRATION_SCRIPT.md` for a
+step-by-step demo using fictional data. Walkthrough: open calculator → private space → set PIN →
+workspace → add fictional contact → create alert → simulated send → journal entry → privacy settings
+→ theme switch → delete all private data.
 
 ## Documentation
 
-- [Repository audit](docs/shadownet/WP0_REPOSITORY_AUDIT.md)
-- [Architecture](docs/shadownet/architecture/ARCHITECTURE.md)
-- [Architecture decisions](docs/shadownet/architecture/DECISIONS.md)
-- [Threat model](docs/shadownet/security/THREAT_MODEL.md)
-- [Security architecture](docs/shadownet/security/SECURITY_ARCHITECTURE.md)
-- [WP1 implementation report](docs/shadownet/wp1/IMPLEMENTATION_REPORT.md)
-- [WP2 accessibility audit](docs/shadownet/wp2/ACCESSIBILITY_AUDIT.md)
-- [WP2 implementation report](docs/shadownet/wp2/IMPLEMENTATION_REPORT.md)
-- [WP2 device-test checklist](docs/shadownet/wp2/DEVICE_TEST_CHECKLIST.md)
+- Submission-sprint reports: `docs/shadownet/submission-sprint/` (`foundation/`, `agent02/`–`agent05/`, `integration/`)
+- [Architecture](docs/shadownet/architecture/ARCHITECTURE.md) · [Decisions](docs/shadownet/architecture/DECISIONS.md)
+- [Threat model](docs/shadownet/security/THREAT_MODEL.md) · [Security architecture](docs/shadownet/security/SECURITY_ARCHITECTURE.md)
+- [WP1 report](docs/shadownet/wp1/IMPLEMENTATION_REPORT.md) · [WP2 accessibility](docs/shadownet/wp2/ACCESSIBILITY_AUDIT.md)
 
-## Prototype safety limitations
+## Authentication & persistence approach
 
-This is a development prototype, not a deployable survivor-safety product.
+- PIN → salted, costed verifier (PBKDF2-style) stored via `PinCredentialStore`; the verifier blob is
+  AES-protected with an Android Keystore key. Raw PINs are never stored or logged.
+- Failed attempts persist across restarts (`SharedPreferencesAuthThrottleStore`) with bounded
+  lockout; recovery is "delete all private data", never a bypass.
+- Private data lives in `FileSecureStore` (encrypted key-value records) in app-private storage;
+  backup and device-to-device transfer are disabled (`allowBackup=false` + data-extraction rules).
 
-- There is no authentication, protected destination or emergency workflow.
-- Do not enter real survivor information, evidence or emergency contacts into this build.
-- Calculator history is currently stored in **plaintext** in app-private SharedPreferences.
-  Backup and device-to-device transfer are disabled, but a compromised/rooted device or a user with
-  enough device access may still read local data.
-- No screenshots are globally blocked. A future protected session must define its own screenshot
-  and recent-app policy.
-- The app cannot guarantee concealment on a compromised device. Threat-model assumptions and
-  unresolved decisions are documented in the security documentation.
-- No backend provider, SMS provider, encryption protocol or recovery scheme has been selected.
+## Known limitations
+
+- Simulated alerts deliver nothing; no live provider integration exists or is planned for this build.
+- Journal entries are private notes, not verified evidence; no automatic capture of audio/photo/location.
+- PIN protects against casual access, not a compromised/rooted device.
+- Device-level verification (TalkBack, FLAG_SECURE recents, Keystore, lifecycle locking) is pending —
+  see `docs/shadownet/submission-sprint/integration/18_KNOWN_LIMITATIONS.md`.
+- Future backend integration points: replace `AlertTransport`/`SimulatedAlertTransport` with a real
+  provider behind the same interface; add WorkManager-based queue only after safety review.
 
 ## Repository conventions
 
 - No secrets, signing keys, local SDK paths or build outputs are committed.
 - The Gradle wrapper JAR and wrapper properties are required source files.
-- `main` is the project owner's branch; WP1 changes are left uncommitted for owner review.
+- Feature branches (`feat/agent02…05`) and `integration/shadownet-submission` are preserved for review.

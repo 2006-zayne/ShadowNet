@@ -98,4 +98,54 @@ class ExpressionParserTest {
         assertTrue(result is EvaluationResult.Error)
         assertTrue((result as EvaluationResult.Error).message.contains("Domain Error"))
     }
+
+    // --- CALC-01/04/05 regressions ---
+
+    @Test
+    fun shiftLogPowerOfTenProducesBalancedExpression() {
+        // SHIFT+log now inserts bare "10^"; "10^2" must evaluate without parens.
+        val result = ExpressionParser.evaluate("10^2")
+        assertTrue(result is EvaluationResult.Success)
+        assertEquals("100", (result as EvaluationResult.Success).formattedResult)
+    }
+
+    @Test
+    fun naturalExponentialFunctionEvaluates() {
+        val result = ExpressionParser.evaluate("exp(0)")
+        assertTrue(result is EvaluationResult.Success)
+        assertEquals("1", (result as EvaluationResult.Success).formattedResult)
+    }
+
+    @Test
+    fun reciprocalTrigonometricAndHyperbolicFunctionsEvaluate() {
+        assertEquals("1", successValue("sec(0)"))
+        assertEquals("1", successValue("csc(90)", AngleUnit.DEG))
+        assertEquals("1", successValue("cot(45)"))
+        assertEquals("0", successValue("sinh(0)"))
+        assertEquals("1", successValue("cosh(0)"))
+        assertEquals("0", successValue("tanh(0)"))
+    }
+
+    @Test
+    fun reciprocalAndNegativeExponentParseCorrectly() {
+        // x⁻¹ key inserts "^-1"; must parse as exponent -1, not subtraction.
+        val reciprocal = ExpressionParser.evaluate("2^-1")
+        assertTrue(reciprocal is EvaluationResult.Success)
+        assertEquals("0.5", (reciprocal as EvaluationResult.Success).formattedResult)
+
+        // Unicode minus after ^ is sanitized to ASCII before tokenizing.
+        val unicodeMinus = ExpressionParser.evaluate("2^−1")
+        assertTrue(unicodeMinus is EvaluationResult.Success)
+        assertEquals("0.5", (unicodeMinus as EvaluationResult.Success).formattedResult)
+
+        val cube = ExpressionParser.evaluate("2^3")
+        assertTrue(cube is EvaluationResult.Success)
+        assertEquals("8", (cube as EvaluationResult.Success).formattedResult)
+    }
+
+    private fun successValue(expression: String, angleUnit: AngleUnit = AngleUnit.DEG): String {
+        val result = ExpressionParser.evaluate(expression, angleUnit)
+        assertTrue("$expression should succeed", result is EvaluationResult.Success)
+        return (result as EvaluationResult.Success).formattedResult
+    }
 }

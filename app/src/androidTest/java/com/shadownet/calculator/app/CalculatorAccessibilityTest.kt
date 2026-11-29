@@ -14,7 +14,6 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -74,7 +73,7 @@ class CalculatorAccessibilityTest {
     }
 
     @Test
-    fun shiftAndAlphaExposeStateToAccessibilityServices() {
+    fun shiftExposesStateToAccessibilityServicesAndAlphaIsGone() {
         composeRule.onNodeWithTag("calculator_key_SHIFT")
             .assertContentDescriptionEquals("Shift")
             .assert(assertStateDescription("Off"))
@@ -82,10 +81,8 @@ class CalculatorAccessibilityTest {
             .performClick()
             .assert(assertStateDescription("On"))
 
-        composeRule.onNodeWithTag("calculator_key_ALPHA")
-            .assertIsNotEnabled()
-            .assertContentDescriptionEquals("Alpha, not available")
-            .assert(assertStateDescription("Unavailable"))
+        // CALC-03: dead ALPHA control removed; it must not exist in the tree.
+        composeRule.onNodeWithTag("calculator_key_ALPHA").assertDoesNotExist()
     }
 
     @Test
@@ -185,13 +182,16 @@ class CalculatorAccessibilityTest {
 
     @Test
     fun statusIsOneReadableDescriptionAndDecorativeLabelsAreHidden() {
+        // CALC-02: misleading dead "Scientific mode" status text removed; the status
+        // row now describes only real state (shift, MATH notation, angle unit).
         composeRule.onNodeWithTag("calculator_status")
-            .assertContentDescriptionEquals("Math input. Angle unit degrees. Scientific mode.")
+            .assertContentDescriptionEquals("Math input. Angle unit degrees.")
 
         composeRule.onNodeWithText("EXE").assertDoesNotExist()
         composeRule.onNodeWithText("CONST").assertDoesNotExist()
         composeRule.onNodeWithText("MATH").assertDoesNotExist()
         composeRule.onNodeWithText("NORM-11").assertDoesNotExist()
+        composeRule.onNodeWithText("Scientific mode").assertDoesNotExist()
 
         listOf("CALC", "d/dx", "hyp", "RCL", "ENG", "S⇕D", "Ans", "×10ˣ", "logᵧ", "nPr")
             .forEach { label -> composeRule.onNodeWithText(label).assertDoesNotExist() }

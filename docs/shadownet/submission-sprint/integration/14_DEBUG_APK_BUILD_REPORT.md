@@ -3,7 +3,7 @@
 ## Build
 
 - Command: `./gradlew assembleDebug` with `JAVA_HOME=$HOME/.jdks/jbr-21.0.11` (JBR 21; system JDK 27 incompatible).
-- Source revision: `main` @ `3b2a5aeb8c7023c8e0d6653aef1ec620e1c99c9d` (exact consolidated main).
+- Source revision: `main` @ `af3a7fdfbdc4877cb4dd9edd6cc0daf5d7458b87` (exact consolidated main; the APK was also verified byte-identical when built at `3b2a5ae` — the delta is documentation-only).
 - Toolchain preserved: Gradle 8.13, Kotlin 2.0.21, AGP 8.7.2, minSdk 24, targetSdk 35.
 - Note: `local.properties` (sdk.dir) was recreated locally after the merge untracked it; it is gitignored and was never committed.
 

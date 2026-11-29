@@ -30,9 +30,9 @@ All four feature branches were merged onto the shared foundation and wired into 
 
 ## Artifacts
 
-- `main` @ `3b2a5aeb8c7023c8e0d6653aef1ec620e1c99c9d` — pushed to `origin/main`.
-- `integration/shadownet-submission` @ same SHA — pushed.
-- `app/build/outputs/apk/debug/app-debug.apk` — 17,546,567 bytes, SHA-256 `49e61f4f9df0e4b5b4df330b30052001d8bf034aafdd9784f8ceb425d8644864`, built from the exact main SHA.
+- `main` @ `af3a7fdfbdc4877cb4dd9edd6cc0daf5d7458b87` — pushed to `origin/main` (code revision `3b2a5ae` + docs commit).
+- `integration/shadownet-submission` @ `3b2a5ae` — pushed.
+- `app/build/outputs/apk/debug/app-debug.apk` — 17,546,567 bytes, SHA-256 `49e61f4f9df0e4b5b4df330b30052001d8bf034aafdd9784f8ceb425d8644864`, built from the exact main SHA `af3a7fd`.
 
 ## Honest limitations
 

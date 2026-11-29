@@ -1,8 +1,6 @@
 package com.shadownet.calculator.app
 
-import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertContentDescriptionEquals
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -86,16 +84,17 @@ class CalculatorKeyMappingTest {
 
     @Test
     fun inverseLogarithmicAndExponentialKeysMapToSupportedOperations() {
+        // CALC-01: SHIFT+log inserts a bare "10^" power operator — no unbalanced
+        // parentheses are produced, so "10^2" evaluates directly to 100.
         composeRule.onNodeWithTag("calculator_key_SHIFT").performClick()
         composeRule.onNodeWithTag("calculator_key_log").performClick()
         composeRule.onNodeWithTag("calculator_key_2").performClick()
-        composeRule.onNodeWithTag("calculator_key_)").performClick()
         composeRule.onNodeWithTag("calculator_key_equals").performClick()
         expressionEquals("Expression: 100")
 
         composeRule.onNodeWithTag("calculator_key_AC").performClick()
-        composeRule.onNodeWithTag("calculator_key_SHIFT").performClick()
-        composeRule.onNodeWithTag("calculator_key_ln").performClick()
+        // eˣ maps to the parser-backed exp( function.
+        composeRule.onNodeWithTag("calculator_key_exp").performClick()
         composeRule.onNodeWithTag("calculator_key_1").performClick()
         composeRule.onNodeWithTag("calculator_key_)").performClick()
         composeRule.onNodeWithTag("calculator_key_equals").performClick()
@@ -114,9 +113,8 @@ class CalculatorKeyMappingTest {
     }
 
     @Test
-    fun alphaIsClearlyDisabledAndUnavailable() {
-        composeRule.onNodeWithTag("calculator_key_ALPHA")
-            .assertIsNotEnabled()
-            .assertContentDescriptionEquals("Alpha, not available")
+    fun alphaKeyIsRemovedEntirely() {
+        // CALC-03: the dead ALPHA modifier was removed rather than left disabled.
+        composeRule.onNodeWithTag("calculator_key_ALPHA").assertDoesNotExist()
     }
 }

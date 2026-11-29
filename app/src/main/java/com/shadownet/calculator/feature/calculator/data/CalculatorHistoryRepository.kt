@@ -38,7 +38,7 @@ class SharedPreferencesCalculatorHistoryRepository(
                     val obj = jsonArray.getJSONObject(i)
                     add(
                         CalculationHistoryItem(
-                            id = obj.optLong("id", System.currentTimeMillis()),
+                            id = obj.optLong("id", -(i + 1L)),
                             expression = obj.optString("expression", ""),
                             result = obj.optString("result", "")
                         )

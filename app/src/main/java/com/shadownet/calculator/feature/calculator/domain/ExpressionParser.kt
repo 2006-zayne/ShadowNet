@@ -12,12 +12,16 @@ import kotlin.math.asin
 import kotlin.math.atan
 import kotlin.math.cbrt
 import kotlin.math.cos
+import kotlin.math.cosh
+import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.math.sinh
 import kotlin.math.sqrt
 import kotlin.math.tan
+import kotlin.math.tanh
 
 /**
  * Angle measurement units supported for trigonometric computations.
@@ -154,7 +158,8 @@ object ExpressionParser {
                             tokens.add(Token.Constant("e", Math.E))
                             expectUnary = false
                         }
-                        "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "sqrt", "cbrt", "abs" -> {
+                        "sin", "cos", "tan", "asin", "acos", "atan", "log", "ln", "sqrt", "cbrt", "abs",
+                        "exp", "sec", "csc", "cot", "sinh", "cosh", "tanh" -> {
                             checkImplicitMultiplication(tokens)
                             tokens.add(Token.Function(word))
                             expectUnary = true
@@ -386,6 +391,22 @@ object ExpressionParser {
             }
             "cbrt" -> cbrt(arg)
             "abs" -> abs(arg)
+            "exp" -> exp(arg)
+            "sec" -> {
+                val rad = if (angleUnit == AngleUnit.DEG) Math.toRadians(arg) else arg
+                1.0 / cos(rad)
+            }
+            "csc" -> {
+                val rad = if (angleUnit == AngleUnit.DEG) Math.toRadians(arg) else arg
+                1.0 / sin(rad)
+            }
+            "cot" -> {
+                val rad = if (angleUnit == AngleUnit.DEG) Math.toRadians(arg) else arg
+                cos(rad) / sin(rad)
+            }
+            "sinh" -> sinh(arg)
+            "cosh" -> cosh(arg)
+            "tanh" -> tanh(arg)
             else -> throw IllegalArgumentException("Unsupported function: $fnName")
         }
     }

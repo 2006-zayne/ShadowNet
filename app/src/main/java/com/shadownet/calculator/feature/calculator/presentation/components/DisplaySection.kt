@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,6 +60,7 @@ fun DisplaySection(
     uiState: CalculatorUiState,
     onToggleHistory: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenPrivateSpace: () -> Unit,
     isDarkTheme: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -74,10 +76,8 @@ fun DisplaySection(
     val angleUnitSpoken = if (uiState.angleUnit.name == "DEG") "degrees" else "radians"
     val statusDescription = buildString {
         if (uiState.isShiftActive) append("Shift on. ")
-        if (uiState.isAlphaActive) append("Alpha on. ")
         append("Math input. ")
-        append("Angle unit $angleUnitSpoken. ")
-        append(if (uiState.isScientificMode) "Scientific mode." else "Standard mode.")
+        append("Angle unit $angleUnitSpoken.")
     }
 
     Box(
@@ -117,15 +117,6 @@ fun DisplaySection(
                             modifier = Modifier.clearAndSetSemantics {}
                         )
                     }
-                    if (uiState.isAlphaActive) {
-                        Text(
-                            text = "A",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFEC4899),
-                            modifier = Modifier.clearAndSetSemantics {}
-                        )
-                    }
                     Text(
                         text = "MATH",
                         fontSize = 11.sp,
@@ -152,16 +143,23 @@ fun DisplaySection(
                         color = lcdText.copy(alpha = 0.5f),
                         modifier = Modifier.clearAndSetSemantics {}
                     )
-                    Text(
-                        text = if (uiState.isScientificMode) "NORM-11" else "STD",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = lcdText.copy(alpha = 0.85f),
-                        modifier = Modifier.clearAndSetSemantics {}
-                    )
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Discreet, explicitly labeled entry to the private space (doc 09).
+                    // Neutral lock glyph; the accessible name states the destination honestly.
+                    IconButton(
+                        onClick = onOpenPrivateSpace,
+                        modifier = Modifier.testTag("calculator_key_private_space")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = "Private space",
+                            tint = lcdText.copy(alpha = 0.85f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
                     IconButton(onClick = onOpenSettings) {
                         Icon(
                             imageVector = Icons.Default.Palette,

@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shadownet.calculator.core.accessibility.AccessibleCalculatorKey
 import com.shadownet.calculator.core.designsystem.theme.AcKeyBg
-import com.shadownet.calculator.core.designsystem.theme.AlphaKeyBg
 import com.shadownet.calculator.core.designsystem.theme.DarkFaceplateBg
 import com.shadownet.calculator.core.designsystem.theme.DarkKeyText
 import com.shadownet.calculator.core.designsystem.theme.DarkNumberKeyBg
@@ -49,9 +48,10 @@ import com.shadownet.calculator.core.designsystem.theme.ShiftKeyBg
 /**
  * Casio-inspired scientific calculator keypad.
  *
- * Every visible control is either wired to parser-supported behavior or is explicitly disabled.
- * Shift is single-use for the inverse/cubic/factorial variants below; Alpha is intentionally
- * disabled because no Alpha-assigned functions exist in this calculator.
+ * Every visible control is wired to parser-supported behavior. SHIFT produces working
+ * inverses for sin/cos/tan/√/x²/x⁻¹/log; each function appears exactly once so no key
+ * duplicates another (CALC-04). The former dedicated inverse row was replaced by
+ * secant/cosecant/cotangent and hyperbolic functions, all backed by ExpressionParser.
  */
 @Composable
 fun KeypadSection(
@@ -80,8 +80,6 @@ fun KeypadSection(
     val opBg = if (isDarkTheme) DarkOperatorKeyBg else LightOperatorKeyBg
     val opContent = if (isDarkTheme) DarkKeyText else LightOperatorKeyContent
 
-    val disabledBg = if (isDarkTheme) Color(0xFF242A27) else Color(0xFFE2E8F0)
-    val disabledContent = if (isDarkTheme) Color(0xFF8A938E) else Color(0xFF64748B)
     val angleUnitSpoken = if (angleUnitName == "DEG") "Degrees" else "Radians"
     val keypadScrollState = rememberScrollState()
 
@@ -111,18 +109,6 @@ fun KeypadSection(
                 accessibleName = "Shift",
                 stateDescription = if (isShiftActive) "On" else "Off",
                 onClick = onToggleShift
-            )
-            CasioModifierKey(
-                text = "ALPHA",
-                bg = disabledBg,
-                textColor = disabledContent,
-                isActive = false,
-                borderColor = keyBorder,
-                modifier = Modifier.weight(1f),
-                accessibleName = "Alpha, not available",
-                stateDescription = "Unavailable",
-                enabled = false,
-                onClick = {}
             )
             CasioModifierKey(
                 text = "%",
@@ -215,7 +201,11 @@ fun KeypadSection(
             CasioKeyCell("xʸ", sciBg, sciContent, keyBorder, Modifier.weight(1f)) { onInsertText("^") }
         }
 
-        // --- Logarithms, exponentials and constants ---
+        // --- Logarithms and exponentials ---
+        // π and e live on the bottom numeric row; each constant appears once.
+        // CALC-01: SHIFT+log inserts a bare "10^" power operator (10ˣ needs no
+        // parentheses); eˣ is a dedicated parser function "exp(" so every
+        // function key maps to exactly one parser token.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -227,30 +217,34 @@ fun KeypadSection(
                 sciBg, sciContent, keyBorder, Modifier.weight(1f),
                 accessibleName = if (isShiftActive) "Power of ten" else "Logarithm base ten",
                 testTag = "calculator_key_log"
-            ) { onInsertText(if (isShiftActive) "10^(" else "log(") }
+            ) { onInsertText(if (isShiftActive) "10^" else "log(") }
             CasioKeyCell(
-                if (isShiftActive) "eˣ" else "ln",
+                "ln",
                 sciBg, sciContent, keyBorder, Modifier.weight(1f),
-                accessibleName = if (isShiftActive) "Natural exponential" else "Natural logarithm",
+                accessibleName = "Natural logarithm",
                 testTag = "calculator_key_ln"
-            ) { onInsertText(if (isShiftActive) "e^(" else "ln(") }
-            CasioKeyCell("π", sciBg, sciContent, keyBorder, Modifier.weight(1f)) { onInsertText("π") }
-            CasioKeyCell("e", sciBg, sciContent, keyBorder, Modifier.weight(1f)) { onInsertText("e") }
-            CasioKeyCell("∛", sciBg, sciContent, keyBorder, Modifier.weight(1f)) { onInsertText("cbrt(") }
+            ) { onInsertText("ln(") }
+            CasioKeyCell(
+                "eˣ",
+                sciBg, sciContent, keyBorder, Modifier.weight(1f),
+                accessibleName = "Natural exponential",
+                testTag = "calculator_key_exp"
+            ) { onInsertText("exp(") }
         }
 
-        // --- Direct inverse and special functions ---
+        // --- Reciprocal-trigonometric and hyperbolic functions (CALC-04) ---
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            CasioKeyCell("sin⁻¹", sciBg, sciContent, keyBorder, Modifier.weight(1f)) { onInsertText("asin(") }
-            CasioKeyCell("cos⁻¹", sciBg, sciContent, keyBorder, Modifier.weight(1f)) { onInsertText("acos(") }
-            CasioKeyCell("tan⁻¹", sciBg, sciContent, keyBorder, Modifier.weight(1f)) { onInsertText("atan(") }
-            CasioKeyCell("x³", sciBg, sciContent, keyBorder, Modifier.weight(1f)) { onInsertText("^3") }
-            CasioKeyCell("10ˣ", sciBg, sciContent, keyBorder, Modifier.weight(1f)) { onInsertText("10^(") }
+            CasioKeyCell("sec", sciBg, sciContent, keyBorder, Modifier.weight(1f)) { onInsertText("sec(") }
+            CasioKeyCell("csc", sciBg, sciContent, keyBorder, Modifier.weight(1f)) { onInsertText("csc(") }
+            CasioKeyCell("cot", sciBg, sciContent, keyBorder, Modifier.weight(1f)) { onInsertText("cot(") }
+            CasioKeyCell("sinh", sciBg, sciContent, keyBorder, Modifier.weight(1f)) { onInsertText("sinh(") }
+            CasioKeyCell("cosh", sciBg, sciContent, keyBorder, Modifier.weight(1f)) { onInsertText("cosh(") }
+            CasioKeyCell("tanh", sciBg, sciContent, keyBorder, Modifier.weight(1f)) { onInsertText("tanh(") }
         }
 
         Spacer(modifier = Modifier.height(2.dp))
@@ -419,6 +413,12 @@ private fun accessibleKeyName(primaryLabel: String): String = when (primaryLabel
     "10ˣ" -> "Power of ten"
     "ln" -> "Natural logarithm"
     "eˣ" -> "Natural exponential"
+    "sec" -> "Secant"
+    "csc" -> "Cosecant"
+    "cot" -> "Cotangent"
+    "sinh" -> "Hyperbolic sine"
+    "cosh" -> "Hyperbolic cosine"
+    "tanh" -> "Hyperbolic tangent"
     "π" -> "Pi"
     "e" -> "Euler's number"
     "%" -> "Percent"

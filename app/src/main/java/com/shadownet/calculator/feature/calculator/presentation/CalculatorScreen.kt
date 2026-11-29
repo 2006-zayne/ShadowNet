@@ -36,7 +36,8 @@ import com.shadownet.calculator.core.designsystem.theme.ThemePreferenceManager
 @Composable
 fun CalculatorScreen(
     viewModel: CalculatorViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenPrivateSpace: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
@@ -73,6 +74,7 @@ fun CalculatorScreen(
                         uiState = uiState,
                         onToggleHistory = { isHistoryOpen = !isHistoryOpen },
                         onOpenSettings = { isSettingsOpen = true },
+                        onOpenPrivateSpace = onOpenPrivateSpace,
                         isDarkTheme = isDark,
                         modifier = Modifier.fillMaxWidth()
                     )

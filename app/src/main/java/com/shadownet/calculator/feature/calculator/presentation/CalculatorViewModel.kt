@@ -1,5 +1,6 @@
 package com.shadownet.calculator.feature.calculator.presentation
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.shadownet.calculator.feature.calculator.data.CalculatorHistoryRepository
 import com.shadownet.calculator.feature.calculator.domain.AngleUnit
@@ -13,17 +14,28 @@ import kotlinx.coroutines.flow.update
 
 /**
  * ViewModel managing calculator state, the input buffer, math engine evaluation,
- * shift/alpha modifiers and persistent history storage.
+ * shift modifier and persistent history storage.
  *
  * This class deliberately contains no authentication or protected-feature state.
  * Future host-level security belongs outside the calculator feature.
+ *
+ * Process-death recovery (CALC-06): the expression, SHIFT modifier and angle unit are
+ * mirrored into [SavedStateHandle] so they survive configuration changes and process
+ * recreation. No sensitive data is stored here — calculator expressions are public
+ * surface content by design.
  */
 class CalculatorViewModel(
-    private val historyRepository: CalculatorHistoryRepository
+    private val historyRepository: CalculatorHistoryRepository,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
-        CalculatorUiState(history = historyRepository.loadHistory())
+        CalculatorUiState(
+            expression = savedStateHandle.get<String>(KEY_EXPRESSION) ?: "",
+            angleUnit = restoreAngleUnit(savedStateHandle.get<String>(KEY_ANGLE_UNIT)),
+            history = historyRepository.loadHistory(),
+            isShiftActive = savedStateHandle.get<Boolean>(KEY_SHIFT_ACTIVE) ?: false
+        )
     )
     val uiState: StateFlow<CalculatorUiState> = _uiState.asStateFlow()
 
@@ -31,14 +43,17 @@ class CalculatorViewModel(
         _uiState.update { it.copy(accessibilityAnnouncement = null) }
     }
 
-    fun toggleShift() {
-        clearAccessibilityAnnouncement()
-        _uiState.update { it.copy(isShiftActive = !it.isShiftActive, isAlphaActive = false) }
+    private fun persistUiState() {
+        val state = _uiState.value
+        savedStateHandle[KEY_EXPRESSION] = state.expression
+        savedStateHandle[KEY_SHIFT_ACTIVE] = state.isShiftActive
+        savedStateHandle[KEY_ANGLE_UNIT] = state.angleUnit.name
     }
 
-    fun toggleAlpha() {
+    fun toggleShift() {
         clearAccessibilityAnnouncement()
-        _uiState.update { it.copy(isAlphaActive = !it.isAlphaActive, isShiftActive = false) }
+        _uiState.update { it.copy(isShiftActive = !it.isShiftActive) }
+        persistUiState()
     }
 
     fun onDigitClick(digit: String) {
@@ -49,6 +64,7 @@ class CalculatorViewModel(
                 error = null
             )
         }
+        persistUiState()
         updatePreview()
     }
 
@@ -69,42 +85,10 @@ class CalculatorViewModel(
             state.copy(
                 expression = current,
                 error = null,
-                isShiftActive = false,
-                isAlphaActive = false
+                isShiftActive = false
             )
         }
-        updatePreview()
-    }
-
-    fun onFunctionClick(fn: String) {
-        clearAccessibilityAnnouncement()
-        _uiState.update { state ->
-            val actualFn = if (state.isShiftActive) {
-                when (fn) {
-                    "sin" -> "asin"
-                    "cos" -> "acos"
-                    "tan" -> "atan"
-                    "log" -> "10^"
-                    "ln" -> "e^"
-                    "√" -> "cbrt"
-                    else -> fn
-                }
-            } else {
-                fn
-            }
-
-            val formattedFn = when (actualFn) {
-                "√" -> "√("
-                "cbrt" -> "cbrt("
-                else -> "$actualFn("
-            }
-            state.copy(
-                expression = state.expression + formattedFn,
-                error = null,
-                isShiftActive = false,
-                isAlphaActive = false
-            )
-        }
+        persistUiState()
         updatePreview()
     }
 
@@ -114,10 +98,10 @@ class CalculatorViewModel(
             state.copy(
                 expression = state.expression + paren,
                 error = null,
-                isShiftActive = false,
-                isAlphaActive = false
+                isShiftActive = false
             )
         }
+        persistUiState()
         updatePreview()
     }
 
@@ -127,10 +111,10 @@ class CalculatorViewModel(
             state.copy(
                 expression = state.expression + text,
                 error = null,
-                isShiftActive = false,
-                isAlphaActive = false
+                isShiftActive = false
             )
         }
+        persistUiState()
         updatePreview()
     }
 
@@ -141,10 +125,10 @@ class CalculatorViewModel(
                 expression = "",
                 resultPreview = "",
                 error = null,
-                isShiftActive = false,
-                isAlphaActive = false
+                isShiftActive = false
             )
         }
+        persistUiState()
     }
 
     fun onDeleteClick() {
@@ -154,7 +138,8 @@ class CalculatorViewModel(
             if (current.isNotEmpty()) {
                 val functionPrefixes = listOf(
                     "asin(", "acos(", "atan(", "cbrt(", "sqrt(", "sin(", "cos(", "tan(",
-                    "log(", "ln(", "abs("
+                    "log(", "ln(", "abs(", "exp(", "sec(", "csc(", "cot(",
+                    "sinh(", "cosh(", "tanh("
                 )
                 val matchedPrefix = functionPrefixes.find { current.endsWith(it) }
 
@@ -166,6 +151,7 @@ class CalculatorViewModel(
             }
             state.copy(expression = current, error = null)
         }
+        persistUiState()
         updatePreview()
     }
 
@@ -177,6 +163,10 @@ class CalculatorViewModel(
         when (val result = ExpressionParser.evaluate(currentExpr, angleMode)) {
             is EvaluationResult.Success -> {
                 val newHistoryItem = CalculationHistoryItem(
+                    // CALC-07: ids must be unique even for rapid successive evaluations.
+                    // max(existing)+1 is monotonic within the visible history and cannot
+                    // collide with System.currentTimeMillis() ids already persisted.
+                    id = nextHistoryId(),
                     expression = currentExpr,
                     result = result.formattedResult
                 )
@@ -190,10 +180,10 @@ class CalculatorViewModel(
                         error = null,
                         history = limitedHistory,
                         isShiftActive = false,
-                        isAlphaActive = false,
                         accessibilityAnnouncement = "Result: ${result.formattedResult}"
                     )
                 }
+                persistUiState()
             }
             is EvaluationResult.Error -> {
                 _uiState.update {
@@ -207,17 +197,13 @@ class CalculatorViewModel(
         }
     }
 
-    fun toggleScientificMode() {
-        clearAccessibilityAnnouncement()
-        _uiState.update { it.copy(isScientificMode = !it.isScientificMode) }
-    }
-
     fun toggleAngleUnit() {
         clearAccessibilityAnnouncement()
         _uiState.update {
             val newMode = if (it.angleUnit == AngleUnit.DEG) AngleUnit.RAD else AngleUnit.DEG
             it.copy(angleUnit = newMode)
         }
+        persistUiState()
         updatePreview()
     }
 
@@ -229,6 +215,7 @@ class CalculatorViewModel(
                 error = null
             )
         }
+        persistUiState()
         updatePreview()
     }
 
@@ -236,6 +223,17 @@ class CalculatorViewModel(
         clearAccessibilityAnnouncement()
         historyRepository.clearHistory()
         _uiState.update { it.copy(history = emptyList()) }
+    }
+
+    private fun nextHistoryId(): Long {
+        val existingMax = _uiState.value.history.maxOfOrNull { it.id }
+        return if (existingMax != null) {
+            existingMax + 1
+        } else {
+            // First entry: seed with the wall clock so ids stay roughly time-ordered;
+            // subsequent entries increment from the maximum.
+            System.currentTimeMillis()
+        }
     }
 
     private fun updatePreview() {
@@ -257,5 +255,14 @@ class CalculatorViewModel(
     private fun isOperatorChar(c: Char): Boolean {
         return c == '+' || c == '−' || c == '-' || c == '×' || c == '*' ||
             c == '÷' || c == '/' || c == '^'
+    }
+
+    private companion object {
+        const val KEY_EXPRESSION = "calculator_expression"
+        const val KEY_SHIFT_ACTIVE = "calculator_shift_active"
+        const val KEY_ANGLE_UNIT = "calculator_angle_unit"
+
+        fun restoreAngleUnit(name: String?): AngleUnit =
+            AngleUnit.entries.firstOrNull { it.name == name } ?: AngleUnit.DEG
     }
 }

@@ -3,14 +3,16 @@ package com.shadownet.calculator.app
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -23,6 +25,7 @@ import androidx.navigation.navArgument
 import com.shadownet.calculator.core.designsystem.components.ProtectedWindowEffect
 import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
 import com.shadownet.calculator.core.navigation.NavArgs
+import com.shadownet.calculator.core.security.BiometricAvailability
 import com.shadownet.calculator.core.navigation.RequireSession
 import com.shadownet.calculator.core.navigation.ShadowNetRoutes
 import com.shadownet.calculator.feature.alerts.presentation.AlertConfirmScreen
@@ -73,20 +76,30 @@ import com.shadownet.calculator.feature.workspace.presentation.WorkspaceViewMode
  * calculator is the start destination; PIN setup and PIN entry are reachable without
  * a session; every other route is guarded.
  */
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     private val dependencies
         get() = (application as ShadowNetApplication).dependencies
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // After process death the task may restore a back stack containing a
+        // protected route; with a locked session the guard would surface the
+        // lock screen. On a cold process start always land on the calculator.
+        // The companion flag survives config changes but resets per process.
+        val coldProcessStart = savedInstanceState != null &&
+            !ShadowNetApplication.activityHasRun
+        ShadowNetApplication.activityHasRun = true
         enableEdgeToEdge()
 
         setContent {
             CompositionLocalProvider(LocalAppDependencies provides dependencies) {
                 val themeMode by dependencies.themePreferenceStore.mode.collectAsState()
                 CompositionLocalProvider(LocalThemeMode provides themeMode) {
-                    ShadowNetNavHost(dependencies = dependencies)
+                    ShadowNetNavHost(
+                        dependencies = dependencies,
+                        resetToCalculatorOnStart = coldProcessStart
+                    )
                 }
             }
         }
@@ -122,8 +135,21 @@ private val PROTECTED_ROUTES = setOf(
 )
 
 @Composable
-private fun ShadowNetNavHost(dependencies: AppDependencies) {
+private fun ShadowNetNavHost(
+    dependencies: AppDependencies,
+    resetToCalculatorOnStart: Boolean = false
+) {
     val navController = rememberNavController()
+
+    if (resetToCalculatorOnStart) {
+        // Runs before the restored destinations' guard effects: clears any
+        // restored protected/auth entries so the calculator is the only screen.
+        LaunchedEffect(Unit) {
+            navController.navigate(ShadowNetRoutes.CALCULATOR) {
+                popUpTo(0) { inclusive = true }
+            }
+        }
+    }
 
     NavHost(
         navController = navController,
@@ -480,7 +506,8 @@ private fun ShadowNetNavHost(dependencies: AppDependencies) {
                             deletionScope = dependencies.appScope,
                             onPrivateDataWiped = {
                                 navigateToCalculatorOnMain(navController)
-                            }
+                            },
+                            biometricFeature = dependencies.biometricFeature
                         )
                     }
                 )
@@ -743,9 +770,22 @@ private fun PinEntryDestination(navController: NavController) {
             }
         }
     )
+    // SNET-07.2: optional biometric unlock. The feature can only call
+    // sessionManager.unlock() — the same transition a verified PIN produces.
+    val biometricState by dependencies.biometricFeature.uiState.collectAsState()
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { dependencies.biometricFeature.refresh() }
     PinEntryScreen(
         viewModel = viewModel,
         sessionState = dependencies.sessionManager.state,
+        biometricOffered = biometricState.enabled &&
+            biometricState.availability == BiometricAvailability.AVAILABLE,
+        biometricNotice = biometricState.notice,
+        onBiometricUnlock = {
+            (context as? FragmentActivity)?.let {
+                dependencies.biometricFeature.beginUnlock(it)
+            }
+        },
         onAuthenticated = {
             // destination.route is the route PATTERN (e.g. "contacts/edit?contactId={contactId}"),
             // so compare on the base route before any query string.

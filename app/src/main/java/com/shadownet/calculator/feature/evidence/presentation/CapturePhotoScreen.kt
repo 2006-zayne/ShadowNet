@@ -134,13 +134,17 @@ private fun CapturePhotoContent(
     var confirmDiscard by remember { mutableStateOf(false) }
     val hasUnSavedCapture = uiState.phase == CAPTURED
 
-    // Back with an unsaved capture asks before discarding; back at any other
-    // phase leaves normally (camera/mic release is handled by unbinding).
+    // Both navigation paths share one guard: system back AND the toolbar back
+    // button ask before discarding an unsaved capture; every other phase
+    // leaves normally (camera release is handled by unbinding).
+    val guardedBack: () -> Unit = {
+        if (hasUnSavedCapture) confirmDiscard = true else onBack()
+    }
     BackHandler(enabled = hasUnSavedCapture) { confirmDiscard = true }
 
     ProtectedScreen(
         title = "Take photo",
-        onBack = onBack,
+        onBack = guardedBack,
         onLock = onLock,
         modifier = modifier
     ) { innerPadding ->

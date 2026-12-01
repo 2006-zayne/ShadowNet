@@ -22,6 +22,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Pause after the 6th/7th digit before auto-verifying (allows 7–8 digit PINs). */
+private const val AUTO_VERIFY_DELAY_MS = 700L
+
+/** How long the red failure feedback stays visible before the entry clears. */
+private const val FAILURE_FEEDBACK_MS = 900L
+
 /**
  * ViewModel for PIN authentication (route `auth`).
  *
@@ -67,6 +73,7 @@ class PinEntryViewModel(
     private var verifyJob: Job? = null
     private var verifyGeneration = 0
     private var lockoutJob: Job? = null
+    private var autoVerifyJob: Job? = null
 
     init {
         when {
@@ -94,23 +101,77 @@ class PinEntryViewModel(
     fun onDigitEntered(digit: String) {
         val state = _uiState.value
         if (!canAcceptInput(state)) return
-        if (state.entry.length >= PinPolicy.MAX_PIN_LENGTH) return
-        _uiState.update {
-            it.copy(entry = it.entry + digit, errorMessage = null)
+        // A fresh keystroke during the red failure flash starts a new attempt.
+        val base = if (state.feedback == PinEntryFeedback.FAILURE) {
+            ""
+        } else {
+            state.entry
         }
+        if (base.length >= PinPolicy.MAX_PIN_LENGTH) return
+        _uiState.update {
+            it.copy(
+                entry = base + digit,
+                errorMessage = null,
+                feedback = PinEntryFeedback.NONE
+            )
+        }
+        scheduleAutoVerify()
     }
 
     fun onDeletePressed() {
         val state = _uiState.value
         if (!canAcceptInput(state)) return
+        autoVerifyJob?.cancel()
+        autoVerifyJob = null
+        if (state.feedback == PinEntryFeedback.FAILURE) {
+            _uiState.update {
+                it.copy(entry = "", feedback = PinEntryFeedback.NONE)
+            }
+            return
+        }
         if (state.entry.isEmpty()) return
         _uiState.update {
             it.copy(entry = it.entry.dropLast(1), errorMessage = null)
         }
     }
 
-    /** Explicit verify action. Rejects duplicates and locked-out submissions. */
+    /**
+     * Auto-submits once the entry is a complete PIN. Eight digits verify
+     * immediately; 6–7 digits verify after a short pause so users can keep
+     * typing toward the maximum length. The pause re-checks that the entry is
+     * unchanged so extra digits cancel the pending attempt.
+     */
+    private fun scheduleAutoVerify() {
+        autoVerifyJob?.cancel()
+        autoVerifyJob = null
+        val state = _uiState.value
+        if (!canAcceptInput(state)) return
+        when (state.entry.length) {
+            PinPolicy.MAX_PIN_LENGTH -> submitPin()
+            in PinPolicy.MIN_PIN_LENGTH until PinPolicy.MAX_PIN_LENGTH -> {
+                val snapshot = state.entry
+                autoVerifyJob = scope.launch {
+                    delay(AUTO_VERIFY_DELAY_MS)
+                    val current = _uiState.value
+                    if (current.entry == snapshot &&
+                        current.feedback == PinEntryFeedback.NONE &&
+                        canAcceptInput(current)
+                    ) {
+                        submitPin()
+                    }
+                }
+            }
+        }
+    }
+
+    /** Explicit verify action (button). Rejects duplicates and locked-out submissions. */
     fun onVerifyPressed() {
+        autoVerifyJob?.cancel()
+        autoVerifyJob = null
+        submitPin()
+    }
+
+    private fun submitPin() {
         val state = _uiState.value
         val currentVerifier = verifier
         if (currentVerifier == null || credentialBlockedMessage != null) return
@@ -128,7 +189,7 @@ class PinEntryViewModel(
         }
 
         val generation = ++verifyGeneration
-        _uiState.update { it.copy(isVerifying = true, errorMessage = null) }
+        _uiState.update { it.copy(isVerifying = true, errorMessage = null, feedback = PinEntryFeedback.NONE) }
         verifyJob = scope.launch {
             val correct = try {
                 verifyCredential(pin, currentVerifier)
@@ -139,14 +200,17 @@ class PinEntryViewModel(
             if (correct) {
                 authThrottleStore.recordSuccess()
                 sessionManager.unlock()
-                _uiState.update { it.copy(isVerifying = false, entry = "") }
+                // Keep the digits so the green feedback is visible during navigation.
+                _uiState.update {
+                    it.copy(isVerifying = false, feedback = PinEntryFeedback.SUCCESS)
+                }
             } else {
                 authThrottleStore.recordFailure(elapsedRealtimeMs())
                 val lockedOut = authThrottleStore.isLockedOut(elapsedRealtimeMs())
                 _uiState.update {
                     it.copy(
                         isVerifying = false,
-                        entry = "",
+                        feedback = PinEntryFeedback.FAILURE,
                         errorMessage = "Incorrect PIN.",
                         isLockedOut = lockedOut,
                         lockoutSecondsRemaining = if (lockedOut) {
@@ -157,6 +221,19 @@ class PinEntryViewModel(
                     )
                 }
                 if (lockedOut) startLockoutTicker()
+                // Clear the red entry shortly after so it does not linger.
+                scope.launch {
+                    delay(FAILURE_FEEDBACK_MS)
+                    _uiState.update { current ->
+                        if (current.feedback == PinEntryFeedback.FAILURE &&
+                            !current.isLockedOut
+                        ) {
+                            current.copy(entry = "", feedback = PinEntryFeedback.NONE)
+                        } else {
+                            current
+                        }
+                    }
+                }
             }
         }
     }

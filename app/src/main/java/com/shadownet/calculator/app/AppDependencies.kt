@@ -3,14 +3,19 @@ package com.shadownet.calculator.app
 import android.content.Context
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.shadownet.calculator.core.designsystem.theme.ThemePreferenceStore
+import com.shadownet.calculator.core.security.AndroidBiometricKeyGuard
 import com.shadownet.calculator.core.security.AndroidKeystoreAesProtector
 import com.shadownet.calculator.core.security.AuthThrottleStore
+import com.shadownet.calculator.core.security.BiometricAvailabilityChecker
+import com.shadownet.calculator.core.security.BiometricCredentialStore
+import com.shadownet.calculator.core.security.BiometricFeature
 import com.shadownet.calculator.core.security.FileSecureStore
 import com.shadownet.calculator.core.security.PinBlobProtector
 import com.shadownet.calculator.core.security.PinCredentialStore
 import com.shadownet.calculator.core.security.SecureStore
 import com.shadownet.calculator.core.security.SessionManager
 import com.shadownet.calculator.core.security.SharedPreferencesAuthThrottleStore
+import com.shadownet.calculator.core.security.SharedPreferencesBiometricCredentialStore
 import com.shadownet.calculator.core.security.SharedPreferencesPinCredentialStore
 import com.shadownet.calculator.feature.alerts.data.SecureStorePendingAlertStore
 import com.shadownet.calculator.feature.alerts.data.SimulatedAlertTransport
@@ -57,6 +62,25 @@ class AppDependencies(context: Context) {
 
     /** Single protected-session authority for the whole process. */
     val sessionManager: SessionManager = SessionManager(appScope)
+
+    /**
+     * Optional biometric unlock (SNET-07.2). Disabled by default; enabling
+     * requires a verified PIN plus a BIOMETRIC_STRONG prompt. The feature can
+     * only call [SessionManager.unlock] — it is not a second session authority.
+     */
+    val biometricCredentialStore: BiometricCredentialStore =
+        SharedPreferencesBiometricCredentialStore(appContext)
+
+    val biometricKeyGuard = AndroidBiometricKeyGuard()
+
+    val biometricFeature = BiometricFeature(
+        store = biometricCredentialStore,
+        keyGuard = biometricKeyGuard,
+        pinCredentialStore = pinCredentialStore,
+        sessionManager = sessionManager,
+        availabilityProbe = BiometricAvailabilityChecker(appContext)::check,
+        ioDispatcher = Dispatchers.Default
+    )
 
     /** Encrypted key-value store shared by journal, contacts and alert-draft features. */
     val secureStore: SecureStore = FileSecureStore(appContext, pinBlobProtector)
@@ -119,6 +143,8 @@ class AppDependencies(context: Context) {
         pendingAlertStore = pendingAlertStore,
         evidenceRepository = evidenceRepository,
         alertCancellation = { alertWorkflow.cancelAllPending() },
+        // SNET-07.2: biometric authorization is private data — wipe revokes it.
+        privateDataCleanup = { biometricFeature.onPrivateDataWiped() },
         cacheInvalidation = {
             trustedContactRepository.invalidate()
             pendingAlertStore.invalidate()

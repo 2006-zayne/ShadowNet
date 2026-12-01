@@ -12,6 +12,18 @@ import kotlinx.coroutines.launch
  */
 class ShadowNetApplication : Application() {
 
+    /**
+     * Process-scoped flag: set once [MainActivity] has been created in this
+     * process. Survives configuration changes (same process) but resets on
+     * process death, letting the activity distinguish a true cold start —
+     * where the restored back stack must not surface the lock screen — from
+     * an in-process recreation such as rotation.
+     */
+    companion object {
+        @Volatile
+        var activityHasRun: Boolean = false
+    }
+
     lateinit var dependencies: AppDependencies
         private set
 

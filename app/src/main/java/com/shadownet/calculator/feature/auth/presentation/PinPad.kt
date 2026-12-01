@@ -65,7 +65,9 @@ fun PinPad(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    maxDigits: Int = PinPolicy.MAX_PIN_LENGTH
+    maxDigits: Int = PinPolicy.MAX_PIN_LENGTH,
+    /** Overrides the filled-dot color (e.g. green/red verify feedback). */
+    dotsColor: Color? = null
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -74,7 +76,8 @@ fun PinPad(
     ) {
         PinCodeDots(
             enteredDigitCount = enteredDigitCount,
-            maxDigits = maxDigits
+            maxDigits = maxDigits,
+            filledColor = dotsColor
         )
 
         Column(
@@ -119,7 +122,8 @@ private const val DELETE_SENTINEL = "⌫"
 @Composable
 private fun PinCodeDots(
     enteredDigitCount: Int,
-    maxDigits: Int
+    maxDigits: Int,
+    filledColor: Color? = null
 ) {
     val countDescription = "$enteredDigitCount of $maxDigits digits entered"
     Row(
@@ -139,7 +143,7 @@ private fun PinCodeDots(
                     .clip(CircleShape)
                     .background(
                         if (filled) {
-                            MaterialTheme.colorScheme.primary
+                            filledColor ?: MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.outlineVariant
                         }

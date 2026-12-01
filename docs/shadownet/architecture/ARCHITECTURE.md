@@ -1,4 +1,9 @@
-# ShadowNet Architecture (WP1)
+# ShadowNet Architecture
+
+> **SNET-07.2 update (current).** Sections 1–8 below describe the WP1 foundation
+> and remain useful history, but the app has since grown the full protected
+> vertical slice. The authoritative current-state summary is
+> [§9 Current architecture (SNET-07.2)](#9-current-architecture-snet-072).
 
 Status: **implemented foundation for review**. This document describes the repository as it
 exists after WP1, plus explicitly marked future boundaries. It does not describe emergency
@@ -189,3 +194,102 @@ approval and a separate threat-model review.
 6. No saved-state restoration for the expression buffer.
 7. Full TalkBack/Switch Access/keyboard verification and WCAG contrast audit are incomplete.
 8. No release signing, release CI, backend, authentication or emergency capability is present.
+
+## 9. Current architecture (SNET-07.2)
+
+The WP1 document above is retained for history. The shipped architecture now
+includes PIN onboarding, a single session authority, the protected workspace,
+evidence vault, journal, contacts/alerts and privacy controls, plus the
+SNET-07.2 optional biometric unlock.
+
+### 9.1 Package map (current)
+
+```text
+com.shadownet.calculator
+├── app
+│   ├── MainActivity.kt                 # FragmentActivity host; edge-to-edge; NavHost
+│   ├── ShadowNetApplication.kt         # constructs AppDependencies, app-scope coroutines
+│   └── AppDependencies.kt              # manual composition root (see 9.3)
+├── core
+│   ├── accessibility                  # AccessibleCalculatorKey (focusable+clickable)
+│   ├── designsystem                   # theme tokens, ProtectedScreen, Shadow* components
+│   ├── navigation                     # ShadowNetRoutes, RequireSession, guards
+│   └── security                       # PIN KDF/store, SessionManager, throttle,
+│                                      #   SecureStore, BiometricFeature (9.4)
+└── feature
+    ├── auth                           # PIN setup/entry presentation (PinPad)
+    ├── calculator                     # expression engine, history, keypad/display
+    ├── evidence                       # photo/video/audio capture + encrypted vault
+    ├── journal                        # encrypted incident journal
+    ├── contacts / alerts              # trusted contacts, simulated alert workflow
+    ├── resources                      # labeled demonstration support resources
+    ├── privacy                        # theme pref, deletion controller, settings UI
+    └── workspace                      # protected home dashboard
+```
+
+### 9.2 Session authority
+
+`core.security.SessionManager` is the ONLY session authority. Protected routes
+are wrapped in `RequireSession`; `GuardedDestination` redirects to the
+calculator + `sessionManager.lock()` when the session is not unlocked.
+Lifecycle policy: `LOCK_ON_BACKGROUND = true`, idle timeout
+`PinPolicy.IDLE_LOCK_TIMEOUT_MS` (3 min), `onUserInteraction()` refreshes the
+idle timer, explicit lock returns to the calculator. There is no second
+session store and no auth bypass.
+
+### 9.3 Composition root
+
+`AppDependencies` (constructed once in `ShadowNetApplication.onCreate`) wires
+every repository, store, feature controller and `SessionManager` into a single
+graph exposed via `LocalAppDependencies`. ViewModels are created per-destination
+with `viewModelFactory` initializers that receive slices of the graph. No
+service locator, no duplicated stores.
+
+### 9.4 Biometric unlock (SNET-07.2, optional, disabled by default)
+
+`core.security.BiometricFeature` is the only biometric entry point:
+
+- Enabled only from Privacy settings after a successful PIN verification
+  (`verifyPinForEnable`) plus a `BIOMETRIC_STRONG` `BiometricPrompt`.
+- Cryptographic binding: an AES-256-GCM Android Keystore key
+  (`AndroidBiometricKeyGuard`, alias `shadownet_biometric_unlock_v1`) requires
+  fresh biometric authentication per use
+  (`setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG)`, API 30+;
+  `setInvalidatedByBiometricEnrollment(true)`). Only `BIOMETRIC_STRONG` is
+  requested — device credential fallback is never offered.
+- What is stored (`SharedPreferencesBiometricCredentialStore`): an `enabled`
+  flag, a random 32-byte unlock token sealed under the auth-bound key
+  (`iv || AES-GCM ciphertext || tag`, base64), and a SHA-256 fingerprint of
+  the enrolled `PinVerifier`. No fingerprint data, no PIN material.
+- A successful prompt only calls `SessionManager.unlock()` — identical to PIN
+  success. `isUnlockOffered()` additionally requires `SessionState.LOCKED`.
+- Revocation (store cleared + Keystore key deleted): explicit disable,
+  private-data wipe (`SecureStoreAppDataController.privateDataCleanup`),
+  PIN-verifier change (fingerprint mismatch detected in `refresh()`),
+  biometric-enrollment key invalidation, unreadable sealed state.
+- Stale-callback safety: a monotonic `attemptSeq` drops callbacks from
+  superseded/revoked attempts; the unlock path re-checks `attempt`,
+  `store.isEnabled`, session state and activity liveness before unlocking.
+- PIN fallback is always preserved; PIN-only mode is the default.
+
+### 9.5 UI/navigation contract
+
+- `ProtectedScreen` is the shared scaffold for protected destinations
+  (`ShadowTopBar` with onBack/onLock, 48 dp targets, `paneTitle` semantics,
+  `ime ∪ navigationBars` padding — no double inset padding; Scaffold's
+  `contentWindowInsets` excludes IME so `.imePadding()` on scroll content is
+  correct and non-duplicative).
+- Workspace root shows a visible back button that invokes the same path as
+  system back (`BackHandler` → `onLock`).
+- Capture/editor screens route BOTH toolbar back and system back through one
+  guarded path: active recording → stop+finalize; unsaved media/journal →
+  `ShadowConfirmDialog` discard confirmation; otherwise leave.
+- Calculator keys use `AccessibleCalculatorKey`: `clickable()` (which is
+  `FocusableInNonTouchMode`) + merged semantics. Compose gates programmatic
+  focus requests while the window is in touch mode; real keyboard/Switch
+  Access users pass that gate automatically via key/dpad events, and the
+  focus regression tests enter keyboard input mode explicitly — see SNET-07.2
+  report 04. A process-death cold start always lands on the calculator: a
+  process-scoped flag in `ShadowNetApplication` distinguishes recreation from
+  config changes and `ShadowNetNavHost` resets the restored back stack to
+  `CALCULATOR` so the lock screen never appears on relaunch.

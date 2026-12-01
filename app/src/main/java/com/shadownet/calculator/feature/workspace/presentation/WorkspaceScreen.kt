@@ -124,10 +124,13 @@ internal fun WorkspaceDashboard(
     modifier: Modifier = Modifier
 ) {
     // Back at the workspace root must not silently leave an unlocked
-    // session on the calculator — route it through the lock action.
+    // session on the calculator — route it through the lock action. The
+    // visible toolbar back button invokes the exact same path, so system
+    // back and toolbar back are identical (SNET-07.2).
     BackHandler { onLock() }
     ProtectedScreen(
         title = "Private space",
+        onBack = onLock,
         onLock = onLock,
         paneTitle = "Private space",
         modifier = modifier
@@ -235,8 +238,11 @@ private fun WorkspaceContent(
 }
 
 /**
- * Primary capture actions. Two columns when the available width permits,
- * single column on narrow screens and large-font layouts.
+ * Primary capture actions. Two columns whenever the available width can fit
+ * two readable cards (>=340 dp covers typical phones); single column only on
+ * genuinely narrow screens and extreme font scaling, where cards grow
+ * vertically instead of clipping. All four actions stay prominent and keep
+ * their >=48 dp merged semantics targets in both layouts.
  */
 @Composable
 private fun CaptureSection(
@@ -253,7 +259,7 @@ private fun CaptureSection(
         )
         Spacer(modifier = Modifier.height(ShadowSpacing.xs))
         BoxWithConstraints {
-            val twoColumns = maxWidth >= 480.dp
+            val twoColumns = maxWidth >= 340.dp
             Column {
             val actions = listOf(
                 CaptureActionSpec(

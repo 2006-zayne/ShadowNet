@@ -57,3 +57,18 @@ Agent 05 documentation claimed "24 new tests" while its inventory enumerated 33.
 Covered by existing+new unit tests: protected-route logic (route constants/guard reviewed; nav itself needs device), alert cancellation vs late completion, duplicate dispatch, queue lifecycle, privacy deletion lifecycle, post-deletion writes, stale-write guards, theme persistence, PIN/auth flows, workspace live data.
 
 Not executable without a device (documented, not suppressed): real FLAG_SECURE recents behavior, idle/background locking on lifecycle, Keystore hardware behavior, TalkBack traversal, navigation transition verification, `connectedDebugAndroidTest`.
+
+## SNET-07.2 update (current)
+
+Supersedes the counts above for the current tree. See
+`docs/shadownet/snet-07.2/` for the full report set.
+
+- `testDebugUnitTest`: PASS (adds `BiometricFeatureTest` revocation/stale-
+  callback/key-invalidation coverage; `PinViewModelTest` extended for PIN
+  auto-verify + green/red feedback).
+- `lintDebug`: PASS.
+- `assembleDebug` / `assembleDebugAndroidTest`: PASS.
+- `connectedDebugAndroidTest` on TECNO BD4j (Android 11): the three
+  previously-failing `CalculatorAccessibilityTest` focus cases now PASS
+  (touch-mode focus gate resolved — see snet-07.2 report 04); full-suite
+  result recorded in report 05/06.

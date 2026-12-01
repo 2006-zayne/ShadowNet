@@ -1,5 +1,6 @@
 package com.shadownet.calculator.app
 
+import android.view.KeyEvent
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -43,6 +45,19 @@ class CalculatorAccessibilityTest {
 
     private fun assertLiveRegion(expected: LiveRegionMode) =
         SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, expected)
+
+    /**
+     * SNET-07.2: Compose gates programmatic focus requests while the window is
+     * in touch mode — the same gate real keyboard and Switch Access users pass
+     * automatically because their key/dpad events flip the input mode. Inject a
+     * key event first so these tests exercise the keyboard/a11y focus path they
+     * describe instead of the touch-mode artifact (framework issue 387576999).
+     */
+    private fun enterKeyboardInputMode() {
+        InstrumentationRegistry.getInstrumentation()
+            .sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
+        composeRule.waitForIdle()
+    }
 
     @Test
     fun equalsKeyExposesNativeClickActionAndAccessibleName() {
@@ -87,6 +102,7 @@ class CalculatorAccessibilityTest {
 
     @Test
     fun keyboardActivationOperatesCalculatorControls() {
+        enterKeyboardInputMode()
         composeRule.onNodeWithTag("calculator_key_7")
             .requestFocus()
         composeRule.waitForIdle()
@@ -100,6 +116,7 @@ class CalculatorAccessibilityTest {
 
     @Test
     fun equalsCanBeFocusedForKeyboardAndSwitchAccess() {
+        enterKeyboardInputMode()
         composeRule.onNodeWithTag("calculator_key_equals")
             .requestFocus()
         composeRule.waitForIdle()
@@ -199,6 +216,7 @@ class CalculatorAccessibilityTest {
 
     @Test
     fun historyOverlayAnnouncesPaneAndMovesFocusToClose() {
+        enterKeyboardInputMode()
         composeRule.onNodeWithContentDescription("Calculation history").performClick()
         composeRule.waitForIdle()
 

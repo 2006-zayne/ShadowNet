@@ -138,3 +138,45 @@ project owner has not yet accepted WP1.
 7. Backend provider, region, retention and deletion policy.
 8. Application ID/package naming before any public release (WP0 noted package disclosure risk).
 9. Whether to upgrade dependencies and target SDK in WP2 or a later dedicated work package.
+
+## ADR-012 — Optional biometric unlock bound to PIN and Keystore (SNET-07.2)
+
+- **Decision:** Add an opt-in fingerprint unlock using AndroidX Biometric
+  `BiometricPrompt` restricted to `BIOMETRIC_STRONG`, gated by a PIN
+  verification, with the unlock token sealed under an auth-bound Android
+  Keystore AES-256-GCM key. The feature calls the existing
+  `SessionManager.unlock()` — it is not a second session authority. It is
+  disabled by default, revocable on PIN change / enrollment change / private
+  data wipe / explicit disable, and always falls back to PIN.
+- **Alternatives considered:** (a) Store a "biometric ok" flag in
+  SharedPreferences — rejected: trivially bypassable, no cryptographic binding.
+  (b) Allow `BIOMETRIC_WEAK`/`DEVICE_CREDENTIAL` fallback — rejected: weakens
+  the auth contract and silently degrades to device PIN/pattern.
+  (c) A separate biometric session/token authority — rejected: violates the
+  single-session-authority rule.
+- **Reasoning:** Keystore-bound `CryptoObject` authentication makes successful
+  decryption itself the proof; the sealed token + PIN-verifier fingerprint
+  binding auto-revokes on credential change; `attemptSeq` drops stale prompt
+  callbacks. PIN remains primary so PIN-only mode is always available.
+- **Unresolved:** Biometric coercion risk is inherent (an attacker who can
+  reach an unlocked device may use the enrolled finger); documented in-app and
+  PIN disable is one tap away. Real-prompt UX requires owner verification on
+  enrolled hardware.
+
+## ADR-013 — Calculator keys stay focusable in touch mode (SNET-07.2)
+
+- **Decision:** `AccessibleCalculatorKey` applies `Modifier.focusable()` in
+  addition to `clickable()`. `clickable` internally uses
+  `focusableInNonTouchMode`, so keys were unreachable by keyboard/Switch
+  Access focus and by `requestFocus()` while the window was in touch mode —
+  the root cause of the three `CalculatorAccessibilityTest` focus failures
+  reproduced on emulator API 35 and previously on TECNO BD4j.
+- **Alternatives considered:** Leave as-is and treat failures as device
+  quirks — rejected: reproduced deterministically off-device; keyboard users
+  without a focus-mode flip could not reach keys. Weakening/removing the
+  tests — prohibited by the work package.
+- **Reasoning:** `focusable()` keeps one focus target per key in both input
+  modes; `clickable` still owns click/role/key-activation semantics. Verified
+  by the previously failing tests on emulator (see report 04).
+- **Unresolved:** None known; double focus-target behavior in non-touch mode
+  resolves to the same LayoutNode bounds.

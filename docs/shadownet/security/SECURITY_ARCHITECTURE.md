@@ -285,3 +285,32 @@ implemented, the project owner must approve:
 
 Until those decisions are recorded, this document is a set of requirements and open questions, not
 an approved architecture.
+
+## 16. SNET-07.2 implementation note (informative)
+
+The following parts of this requirements document are now implemented and were
+verified in SNET-07.2; the owner-approval gate above still stands for the
+remaining open items:
+
+- **§2/§3 authentication:** user-created numeric PIN (6–8 digits) verified
+  against a salted PBKDF2-HMAC-SHA-256 verifier (`PinKdf`); no raw PIN is
+  stored or logged. Persistent exponential-backoff throttling
+  (`AuthThrottleStore`) bounds guessing.
+- **§4/§2 biometric:** optional, disabled-by-default fingerprint unlock via
+  AndroidX `BiometricPrompt` restricted to `BIOMETRIC_STRONG` with an
+  auth-bound Keystore AES-256-GCM key (`AndroidBiometricKeyGuard`). No
+  fingerprint data or plaintext PIN is stored; the sealed token is bound to a
+  SHA-256 fingerprint of the PIN verifier and is revoked on PIN change,
+  biometric-enrollment change, private-data wipe or explicit disable. PIN
+  remains the primary credential and the only credential in PIN-only mode.
+  Biometric coercion risk is documented in-app (Privacy settings) — a
+  coerced/unlocked device may still be opened by fingerprint, so PIN-only
+  mode is preserved.
+- **§6 session:** `SessionManager` remains the single session authority;
+  biometric success calls the same `unlock()` transition as PIN. Sessions
+  lock on background and after the idle timeout; a process-death cold start
+  always lands on the public calculator.
+- **Verification:** JVM unit tests cover revocation, stale callbacks,
+  key-invalidation detection and PIN auto-verify feedback; instrumented
+  `BiometricSecurityTest` covers Keystore no-auth-use rejection, key
+  deletion, store round-trip and session non-bypass on device.

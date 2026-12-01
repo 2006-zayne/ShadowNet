@@ -199,7 +199,8 @@ class PinEntryViewModelTest {
 
         assertTrue(await { sessionManager.state.value == SessionState.UNLOCKED })
         assertEquals(0, throttleStore.consecutiveFailures)
-        assertEquals("", vm.uiState.value.entry)
+        // Success keeps the digits briefly so the green feedback is visible.
+        assertEquals(PinEntryFeedback.SUCCESS, vm.uiState.value.feedback)
         assertNull(vm.uiState.value.errorMessage)
     }
 
@@ -210,9 +211,20 @@ class PinEntryViewModelTest {
         vm.onVerifyPressed()
 
         assertTrue(await { vm.uiState.value.errorMessage == "Incorrect PIN." })
-        assertEquals("", vm.uiState.value.entry)
+        // The red feedback holds the entry briefly, then it clears for retry.
+        assertTrue(await { vm.uiState.value.entry == "" })
+        assertEquals(PinEntryFeedback.NONE, vm.uiState.value.feedback)
         assertEquals(SessionState.LOCKED, sessionManager.state.value)
         assertEquals(1, throttleStore.consecutiveFailures)
+    }
+
+    @Test
+    fun completePinAutoVerifiesWithoutButtonPress() {
+        val vm = viewModel()
+        vm.enterPin(testPin)
+        // No onVerifyPressed(): the 6-digit entry auto-submits after the pause.
+        assertTrue(await { sessionManager.state.value == SessionState.UNLOCKED })
+        assertEquals(PinEntryFeedback.SUCCESS, vm.uiState.value.feedback)
     }
 
     @Test

@@ -19,6 +19,9 @@ data class PinSetupUiState(
         get() = entry.length >= PinPolicy.MIN_PIN_LENGTH
 }
 
+/** Visual result of the most recent PIN verification attempt. */
+enum class PinEntryFeedback { NONE, SUCCESS, FAILURE }
+
 /** UI state for PIN authentication (Agent 02). */
 data class PinEntryUiState(
     val entry: String = "",
@@ -26,6 +29,8 @@ data class PinEntryUiState(
     val isLockedOut: Boolean = false,
     /** Seconds remaining when locked out; 0 when not locked out. */
     val lockoutSecondsRemaining: Int = 0,
+    /** Drives the green/red entry-dot feedback; never carries PIN material. */
+    val feedback: PinEntryFeedback = PinEntryFeedback.NONE,
     /** Generic failure text. Must never reveal whether a PIN exists or partial correctness. */
     val errorMessage: String? = null
 ) {

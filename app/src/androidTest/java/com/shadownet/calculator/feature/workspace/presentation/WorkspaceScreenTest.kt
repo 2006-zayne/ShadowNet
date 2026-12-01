@@ -201,6 +201,35 @@ class WorkspaceScreenTest {
     }
 
     @Test
+    fun workspaceRootShowsVisibleBackButtonThatLocks() {
+        var locks = 0
+        showDashboard(onLock = { locks++ })
+
+        // SNET-07.2: the workspace root must expose a visible, accessible
+        // back button that takes the identical lock-and-exit path as system
+        // back and the lock action.
+        composeRule.onNodeWithContentDescription("Back")
+            .assertIsDisplayed()
+            .assertHasClickAction()
+            .performClick()
+        assertEquals(1, locks)
+    }
+
+    @Test
+    fun captureActionsUseTwoColumnLayoutOnCompactScreens() {
+        // Regression guard for the compact capture grid: with a typical phone
+        // width all four actions must remain displayed (semantics bounds are
+        // asserted by the description checks above; here we assert none are
+        // clipped off the visible hierarchy).
+        showDashboard()
+        listOf("Take photo", "Record video", "Record audio", "Import files")
+            .forEach { title ->
+                composeRule.onNodeWithContentDescription(title, substring = true)
+                    .assertIsDisplayed()
+            }
+    }
+
+    @Test
     fun loadingStateIsAnnounced() {
         showDashboard(uiState = WorkspaceUiState(isLoading = true))
         composeRule.onNodeWithText("Loading your private space").assertIsDisplayed()

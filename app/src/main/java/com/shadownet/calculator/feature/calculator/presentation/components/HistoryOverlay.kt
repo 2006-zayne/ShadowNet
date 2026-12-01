@@ -5,6 +5,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -109,7 +110,12 @@ fun HistoryOverlay(
                         }
                         IconButton(
                             onClick = onDismiss,
-                            modifier = Modifier.focusRequester(closeFocusRequester)
+                            // focusable() keeps the close button in the focus
+                            // chain so the overlay's focus move works for
+                            // keyboard/Switch Access (SNET-07.2).
+                            modifier = Modifier
+                                .focusRequester(closeFocusRequester)
+                                .focusable()
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,

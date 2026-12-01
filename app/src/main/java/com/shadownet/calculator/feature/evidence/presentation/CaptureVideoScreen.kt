@@ -137,12 +137,26 @@ private fun CaptureVideoContent(
     var confirmDiscard by remember { mutableStateOf(false) }
     val hasUnSavedRecording = uiState.phase == RECORDED
 
+    // The preview pane publishes its "stop active recording" action so the
+    // toolbar back button can take the same path as system back (SNET-07.2).
+    var stopActiveRecording by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    // One guarded back path shared by system back and the toolbar button:
+    // recording -> stop+finalize; unsaved take -> confirm discard; else leave.
+    val guardedBack: () -> Unit = {
+        when {
+            hasUnSavedRecording -> confirmDiscard = true
+            stopActiveRecording != null -> stopActiveRecording?.invoke()
+            else -> onBack()
+        }
+    }
+
     // Back with an unsaved recording asks before discarding.
     BackHandler(enabled = hasUnSavedRecording) { confirmDiscard = true }
 
     ProtectedScreen(
         title = "Record video",
-        onBack = onBack,
+        onBack = guardedBack,
         onLock = onLock,
         modifier = modifier
     ) { innerPadding ->
@@ -158,6 +172,7 @@ private fun CaptureVideoContent(
                 CAMERA, RECORDING -> VideoPreviewPane(
                     viewModel = viewModel,
                     frontCamera = uiState.frontCamera,
+                    onStopActionChanged = { stopActiveRecording = it },
                     modifier = Modifier.weight(1f)
                 )
                 RECORDED, SAVING -> RecordedPane(
@@ -227,6 +242,7 @@ private fun RecordingIndicator(elapsedMs: Long) {
 private fun VideoPreviewPane(
     viewModel: CaptureVideoViewModel,
     frontCamera: Boolean,
+    onStopActionChanged: ((() -> Unit)?) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -289,8 +305,13 @@ private fun VideoPreviewPane(
     }
 
     // Back while recording stops and finalizes first — the clip is then
-    // offered for explicit save/discard rather than abandoned.
+    // offered for explicit save/discard rather than abandoned. The same
+    // action is published so the toolbar back button behaves identically.
     BackHandler(enabled = uiState.isRecording) { stopRecording() }
+    DisposableEffect(uiState.isRecording) {
+        onStopActionChanged(if (uiState.isRecording) ({ stopRecording() }) else null)
+        onDispose { onStopActionChanged(null) }
+    }
 
     Box(modifier = modifier.fillMaxWidth()) {
         AndroidView(

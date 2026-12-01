@@ -34,3 +34,17 @@ Device-testing checklist for the owner. Items marked ✅ are verified by automat
 
 - No device run yet: Keystore behavior, FLAG_SECURE recents, idle/background timers, TalkBack, font scaling, transitions — all pending item 14–19 above.
 - `connectedDebugAndroidTest` unexecuted.
+
+## SNET-07.2 additions (pending owner verification)
+
+- ⬜ Optional fingerprint unlock: enable via Privacy → "Fingerprint unlock"
+  (requires PIN + biometric prompt); verify unlock button on PIN entry,
+  PIN fallback, and revocation after PIN change / fingerprint re-enrollment /
+  private-data wipe.
+- ⬜ PIN entry auto-submit: correct PIN → green dots → workspace opens;
+  wrong PIN → red dots + "Incorrect PIN".
+- ⬜ Reopen after accidental close always lands on the calculator, never the
+  lock screen.
+- ⬜ Workspace root back button locks session → calculator; toolbar and
+  system back show identical discard confirmations (photo/video/audio/
+  journal).

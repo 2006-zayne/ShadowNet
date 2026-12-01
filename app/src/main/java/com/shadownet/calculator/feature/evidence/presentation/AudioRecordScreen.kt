@@ -161,6 +161,16 @@ private fun AudioRecordContent(
     val isRecordingActive = uiState.phase == RECORDING || uiState.phase == PAUSED
     val hasUnSavedRecording = uiState.phase == RECORDED
 
+    // One guarded back path shared by system back and the toolbar button:
+    // recording -> stop+finalize; unsaved take -> confirm discard; else leave.
+    val guardedBack: () -> Unit = {
+        when {
+            isRecordingActive -> stopRecorder(interrupted = true)
+            hasUnSavedRecording -> confirmDiscard = true
+            else -> onBack()
+        }
+    }
+
     // Back while recording stops and finalizes first — the clip is then
     // offered for explicit save/discard rather than abandoned. Back with an
     // unsaved recording asks before discarding.
@@ -169,7 +179,7 @@ private fun AudioRecordContent(
 
     ProtectedScreen(
         title = "Record audio",
-        onBack = onBack,
+        onBack = guardedBack,
         onLock = onLock,
         modifier = modifier
     ) { innerPadding ->

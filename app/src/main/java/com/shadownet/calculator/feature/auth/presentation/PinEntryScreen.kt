@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -40,6 +41,9 @@ import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
 import com.shadownet.calculator.core.security.PinPolicy
 import com.shadownet.calculator.core.security.SessionState
 import kotlinx.coroutines.flow.StateFlow
+
+/** Verify-success dot color; visible on both light and dark surfaces. */
+private val PIN_SUCCESS_COLOR = Color(0xFF66BB6A)
 
 /**
  * PIN authentication / lock screen (route `auth`).
@@ -59,7 +63,15 @@ fun PinEntryScreen(
     sessionState: StateFlow<SessionState>,
     onAuthenticated: () -> Unit,
     onReturnToCalculator: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /**
+     * SNET-07.2: true only when biometric unlock is enabled, hardware reports
+     * BIOMETRIC_STRONG available, and the session is locked. The PIN pad is
+     * always the fallback — this is an additional, optional path.
+     */
+    biometricOffered: Boolean = false,
+    biometricNotice: String? = null,
+    onBiometricUnlock: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val credentialReady by viewModel.credentialReady.collectAsState()
@@ -119,10 +131,38 @@ fun PinEntryScreen(
                         enteredDigitCount = uiState.entry.length,
                         onDigitEntered = viewModel::onDigitEntered,
                         onDelete = viewModel::onDeletePressed,
-                        enabled = inputEnabled
+                        enabled = inputEnabled,
+                        dotsColor = when (uiState.feedback) {
+                            PinEntryFeedback.SUCCESS -> PIN_SUCCESS_COLOR
+                            PinEntryFeedback.FAILURE -> MaterialTheme.colorScheme.error
+                            PinEntryFeedback.NONE -> null
+                        }
                     )
 
                     Spacer(modifier = Modifier.height(ShadowSpacing.md))
+
+                    if (biometricOffered) {
+                        ShadowButton(
+                            text = "Unlock with fingerprint",
+                            onClick = onBiometricUnlock,
+                            variant = ShadowButtonVariant.SECONDARY,
+                            enabled = !uiState.isVerifying && !uiState.isLockedOut,
+                            modifier = Modifier.testTag("pin_biometric_unlock")
+                        )
+                        Spacer(modifier = Modifier.height(ShadowSpacing.xs))
+                    }
+                    biometricNotice?.let { notice ->
+                        Text(
+                            text = notice,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics { liveRegion = LiveRegionMode.Polite }
+                        )
+                        Spacer(modifier = Modifier.height(ShadowSpacing.xs))
+                    }
 
                     if (uiState.isLockedOut) {
                         Text(
@@ -148,8 +188,6 @@ fun PinEntryScreen(
                             )
                         }
                     }
-
-                    Spacer(modifier = Modifier.weight(1f))
 
                     ShadowButton(
                         text = "Unlock",

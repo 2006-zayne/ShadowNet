@@ -55,7 +55,14 @@ class SecureStoreAppDataController(
      * `SecureStorePendingAlertStore.invalidate()`). Without it, a live
      * repository could keep emitting pre-wipe state or rewrite wiped keys.
      */
-    private val cacheInvalidation: (suspend () -> Unit)? = null
+    private val cacheInvalidation: (suspend () -> Unit)? = null,
+    /**
+     * Optional hook for additional private-data teardown that is not part of
+     * [SecureStore] or the credential stores — e.g. SNET-07.2 biometric
+     * authorization (sealed unlock token + auth-bound Keystore key). Invoked
+     * once per wipe after the credential stores are cleared.
+     */
+    private val privateDataCleanup: (suspend () -> Unit)? = null
 ) : AppDataController {
 
     override suspend fun deletionSummary(): AppDataController.DeletionSummary {
@@ -153,6 +160,14 @@ class SecureStoreAppDataController(
             secureStore.clear()
         } catch (t: Throwable) {
             failures += t
+        }
+
+        privateDataCleanup?.let { cleanup ->
+            try {
+                cleanup()
+            } catch (t: Throwable) {
+                failures += t
+            }
         }
 
         // Drop stale in-memory repository snapshots so live observers cannot

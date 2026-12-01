@@ -143,7 +143,12 @@ fun EntryEditorScreen(
         uiState.notes.isNotBlank() || uiState.occurredAtEpochMs > 0
     var confirmDiscard by remember { mutableStateOf(false) }
 
-    // Back with unsaved edits asks before discarding them.
+    // Back with unsaved edits asks before discarding them. The toolbar back
+    // button and the Cancel action take the same guarded path as system back
+    // (SNET-07.2).
+    val guardedCancel: () -> Unit = {
+        if (hasUnsavedChanges && !uiState.isSaved) confirmDiscard = true else onCancel()
+    }
     BackHandler(enabled = hasUnsavedChanges && !uiState.isSaved) {
         confirmDiscard = true
     }
@@ -151,7 +156,7 @@ fun EntryEditorScreen(
     ProtectedScreen(
         title = if (uiState.entryId == null) "New entry" else "Edit entry",
         paneTitle = if (uiState.entryId == null) "New journal entry" else "Edit journal entry",
-        onBack = onCancel,
+        onBack = guardedCancel,
         onLock = onLock
     ) { padding ->
         Column(
@@ -325,7 +330,7 @@ fun EntryEditorScreen(
             )
             ShadowButton(
                 text = "Cancel",
-                onClick = onCancel,
+                onClick = guardedCancel,
                 variant = ShadowButtonVariant.SECONDARY,
                 enabled = !uiState.isSaving
             )

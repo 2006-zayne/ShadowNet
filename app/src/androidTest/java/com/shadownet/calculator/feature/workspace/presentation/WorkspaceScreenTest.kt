@@ -2,7 +2,10 @@ package com.shadownet.calculator.feature.workspace.presentation
 
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -62,10 +65,16 @@ class WorkspaceScreenTest {
         showDashboard()
 
         composeRule.onNodeWithText("Private space").assertIsDisplayed()
-        composeRule.onNodeWithText("Trusted contacts").assertIsDisplayed()
+        // "Trusted contacts" appears in both the summary stat and the nav row.
+        assertEquals(
+            2,
+            composeRule.onAllNodesWithText("Trusted contacts")
+                .fetchSemanticsNodes().size
+        )
         composeRule.onNodeWithText("Incident journal entries").assertIsDisplayed()
         composeRule.onNodeWithText("Pending alerts").assertIsDisplayed()
         composeRule.onNodeWithText("Incident journal").assertIsDisplayed()
+        composeRule.onNodeWithText("Evidence vault").assertIsDisplayed()
         composeRule.onNodeWithText("Support resources").assertIsDisplayed()
         composeRule.onNodeWithText("Privacy settings").assertIsDisplayed()
         // Demonstration labeling is present and honest.
@@ -100,7 +109,9 @@ class WorkspaceScreenTest {
             .performClick()
         assertEquals(1, locks)
 
-        composeRule.onNodeWithText("Trusted contacts").performClick()
+        // The clickable nav row (not the summary stat) must receive the tap.
+        composeRule.onNode(hasText("Trusted contacts") and hasClickAction())
+            .performClick()
         assertEquals(1, contacts)
 
         composeRule.onNodeWithText("Start demonstration alert", substring = true)

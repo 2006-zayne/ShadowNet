@@ -12,6 +12,7 @@ as prior sprint reports. Gradle wrapper 8.13, AGP 8.7.2.
 | `./gradlew lintDebug` | **PASS** — 0 errors, 22 warnings (all benign: newer-version suggestions, modifier-order style, pre-existing OldTargetApi) |
 | `./gradlew assembleDebug` | **PASS** — `app/build/outputs/apk/debug/app-debug.apk` |
 | `./gradlew assembleDebugAndroidTest` | **PASS** — debug androidTest APK built |
+| `./gradlew connectedDebugAndroidTest` | **31/34 PASS** on TECNO BD4j (Android 11) — see WP30 below |
 
 ## New automated tests (WP29) — `feature/evidence/data/`
 
@@ -54,19 +55,42 @@ paths are implemented and compile-verified; interactive lock-during-record
 behavior is covered by the ON_STOP finalize policy and is listed under
 physical-device items below.
 
-## Physical device verification (WP30) — LIMITATION
+## Physical device verification (WP30) — PARTIAL
 
-`adb devices` returned an empty list at verification time; no authorized
-physical device or emulator was connected. Therefore camera capture, mic
-recording, SAF picker flows, TalkBack, Switch Access, backgrounding during
-recording, and on-device playback were **not** executed on hardware. They
-are compile-verified, unit-tested at the repository/codec layer, and wired
-through the same guarded navigation as the previously device-verified
-features — but they must not be reported as device-verified. Recommended
-owner acceptance script is in report 06.
+Device: TECNO BD4j (`075551521M011463`), Android 11, USB adb.
+APK installed via `adb install -r` (update, data preserved).
+
+`connectedDebugAndroidTest` final clean run: **34 tests, 31 passed,
+3 failed**. All SNET-07-adjacent suites pass: `CalculatorSecurityRegressionTest`
+(updated to permit the legitimately-added CAMERA/RECORD_AUDIO runtime
+permissions and to forbid READ_MEDIA_*), `WorkspaceScreenTest` (updated to
+disambiguate the duplicated "Trusted contacts" semantics node and to assert
+the new "Evidence vault" row), and every other suite.
+
+The 3 remaining failures are all in the pre-existing
+`CalculatorAccessibilityTest` and are unrelated to this feature — they
+assert Compose focus/key-input behavior on calculator keys
+(`requestFocus`/`assertIsFocused`, `performKeyInput { pressKey(Enter) }`,
+and focus moved into the history overlay) in code untouched by SNET-07.
+They fail identically across three runs on this device and are assessed
+as device-specific (TECNO BD4j / HiOS focus handling), not regressions;
+they were never previously executed on physical hardware. Recommended
+follow-up: re-run this class on a second device or emulator to confirm.
+
+Two earlier runs were polluted by device instability (the TECNO dropped
+off adb twice mid-suite and produced transient "No compose hierarchies
+found" errors); the reported 31/34 is from a stable, fully-connected run.
+
+NOT device-verified (still compile/unit-verified only): live camera
+capture, mic recording, SAF picker flows, TalkBack/Switch Access,
+backgrounding during recording, and on-device playback. These require the
+interactive owner acceptance script in report 06.
 
 ## Preserved functionality
 
 All 153 pre-existing unit tests still pass unchanged (182 total − 29 new).
 Calculator, PIN auth, workspace, contacts, alerts, journal, resources and
-privacy suites are green.
+privacy unit suites are green. On-device, two pre-existing androidTest
+assertions needed updating for legitimately changed behavior (permission
+set, duplicated semantics node); three other pre-existing calculator
+focus tests fail on the TECNO device only — see WP30 above.

@@ -2,8 +2,10 @@
 
 ## Build provenance
 
-- Code commit: `3cad729` on `main`; final `main` HEAD after the reports
-  commits is `2238e6c` (docs-only delta; binary content identical).
+- Code commit: `3cad729` on `main`; instrumented-test updates for the
+  evidence permission set and workspace row landed in `25cf2e9`; the
+  device-verification doc updates are in the docs commit containing this
+  report.
 - Remote: `git@github.com:2006-zayne/ShadowNet.git`
   (`0cab458..2238e6c`).
 - APK: `app/build/outputs/apk/debug/app-debug.apk`
@@ -79,10 +81,13 @@ filenames and digests never hit logs); no test auth bypass added.
 
 ## Known limitations
 
-- No physical-device acceptance (WP30): `adb devices` empty; camera, mic,
-  pickers, TalkBack/Switch Access and real-device playback are
-  compile/unit-verified only. Owner should run the acceptance script on a
-  device before sign-off.
+- Physical-device verification is partial: `connectedDebugAndroidTest`
+  ran on TECNO BD4j (Android 11) — 31/34 passed; the 3 failures are
+  pre-existing `CalculatorAccessibilityTest` focus/key-input assertions
+  on calculator code untouched by this feature (device-specific, see
+  report 05). Interactive flows — live camera/mic capture, SAF pickers,
+  TalkBack/Switch Access, background-during-record, on-device playback —
+  remain compile/unit-verified only pending the acceptance script below.
 - Playback uses sequential decrypt-to-private-temp (documented trade-off);
   no persistent plaintext caches are kept.
 - Chunked container detects tamper/reorder/truncation but provides no

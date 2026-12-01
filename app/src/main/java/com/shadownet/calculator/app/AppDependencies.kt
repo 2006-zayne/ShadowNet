@@ -18,6 +18,8 @@ import com.shadownet.calculator.feature.alerts.domain.AlertWorkflow
 import com.shadownet.calculator.feature.calculator.data.CalculatorHistoryRepository
 import com.shadownet.calculator.feature.calculator.data.SharedPreferencesCalculatorHistoryRepository
 import com.shadownet.calculator.feature.contacts.data.SecureStoreTrustedContactRepository
+import com.shadownet.calculator.feature.evidence.data.AndroidEvidenceKeyManager
+import com.shadownet.calculator.feature.evidence.data.FileEvidenceRepository
 import com.shadownet.calculator.feature.journal.data.SecureStoreIncidentJournalRepository
 import com.shadownet.calculator.feature.privacy.data.SecureStoreAppDataController
 import com.shadownet.calculator.feature.privacy.data.SharedPreferencesThemePreferenceGateway
@@ -79,6 +81,22 @@ class AppDependencies(context: Context) {
 
     val incidentJournalRepository = SecureStoreIncidentJournalRepository(secureStore)
 
+    /**
+     * Encrypted evidence vault (SNET-07). Content key is a dedicated
+     * Keystore-wrapped AES-256 key under filesDir/evidence; metadata rides the
+     * shared [secureStore]. Session lock cancels in-flight ops and deletes
+     * decrypted playback plaintext.
+     */
+    val evidenceKeyManager = AndroidEvidenceKeyManager(appContext)
+
+    val evidenceRepository = FileEvidenceRepository(
+        rootDir = java.io.File(appContext.filesDir, "evidence"),
+        secureStore = secureStore,
+        keyProvider = evidenceKeyManager,
+        sessionManager = sessionManager,
+        scope = appScope
+    )
+
     val supportResourceRepository = BundledSupportResourceRepository()
 
     /** Authoritative observable theme preference for the whole app. */
@@ -99,10 +117,12 @@ class AppDependencies(context: Context) {
         journalRepository = incidentJournalRepository,
         trustedContactRepository = trustedContactRepository,
         pendingAlertStore = pendingAlertStore,
+        evidenceRepository = evidenceRepository,
         alertCancellation = { alertWorkflow.cancelAllPending() },
         cacheInvalidation = {
             trustedContactRepository.invalidate()
             pendingAlertStore.invalidate()
+            evidenceRepository.invalidateCache()
         }
     )
 }

@@ -1,5 +1,6 @@
 package com.shadownet.calculator.feature.journal.presentation
 
+import com.shadownet.calculator.feature.evidence.domain.EvidenceItem
 import com.shadownet.calculator.feature.journal.domain.EntryValidation
 import com.shadownet.calculator.feature.journal.domain.IncidentEntry
 
@@ -22,5 +23,10 @@ data class EntryEditorUiState(
     val validation: EntryValidation = EntryValidation.Valid,
     val isSaving: Boolean = false,
     val saveError: String? = null,
-    val isSaved: Boolean = false
+    val isSaved: Boolean = false,
+    /** Vault evidence available for attachment (existing entries only). */
+    val vaultEvidence: List<EvidenceItem> = emptyList(),
+    /** Evidence IDs currently associated with this entry. */
+    val attachedEvidenceIds: Set<String> = emptySet(),
+    val showAttachDialog: Boolean = false
 )

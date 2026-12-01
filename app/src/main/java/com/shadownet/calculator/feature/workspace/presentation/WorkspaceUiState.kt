@@ -10,5 +10,9 @@ data class WorkspaceUiState(
     val journalEntryCount: Int = 0,
     val pendingAlertCount: Int = 0,
     val lastAlertStateLabel: String? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    /** SNET-07: encrypted vault item count. */
+    val evidenceCount: Int = 0,
+    /** SNET-07: total encrypted vault bytes. */
+    val evidenceBytes: Long = 0
 )

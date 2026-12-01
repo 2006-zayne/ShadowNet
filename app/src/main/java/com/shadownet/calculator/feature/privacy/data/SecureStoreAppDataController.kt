@@ -6,6 +6,7 @@ import com.shadownet.calculator.core.security.SecureStore
 import com.shadownet.calculator.core.security.SessionManager
 import com.shadownet.calculator.feature.alerts.data.PendingAlertStore
 import com.shadownet.calculator.feature.contacts.data.TrustedContactRepository
+import com.shadownet.calculator.feature.evidence.data.EvidenceRepository
 import com.shadownet.calculator.feature.journal.data.IncidentJournalRepository
 import kotlinx.coroutines.flow.first
 
@@ -37,6 +38,12 @@ class SecureStoreAppDataController(
     private val trustedContactRepository: TrustedContactRepository? = null,
     private val pendingAlertStore: PendingAlertStore? = null,
     /**
+     * Evidence vault (SNET-07). [deleteAll] cancels in-flight capture/import/
+     * playback operations, deletes encrypted blobs + metadata + playback temps
+     * and destroys the vault key wrap. Optional so older wirings still compile.
+     */
+    private val evidenceRepository: EvidenceRepository? = null,
+    /**
      * Optional hook for Agent 04's alert workflow to cancel or invalidate pending
      * alert operations before records are cleared. Invoked once per wipe.
      */
@@ -61,10 +68,14 @@ class SecureStoreAppDataController(
         val journal = runCatching {
             journalRepository.observeEntries().first().size
         }.getOrDefault(0)
+        val evidence = runCatching {
+            evidenceRepository?.usage()?.itemCount ?: 0
+        }.getOrDefault(0)
         return AppDataController.DeletionSummary(
             contactCount = contacts,
             alertCount = alerts,
-            journalCount = journal
+            journalCount = journal,
+            evidenceCount = evidence
         )
     }
 
@@ -109,6 +120,17 @@ class SecureStoreAppDataController(
         pendingAlertStore?.let { store ->
             try {
                 store.clear()
+            } catch (t: Throwable) {
+                failures += t
+            }
+        }
+
+        // Evidence vault: blobs, encrypted metadata, playback/capture temps and
+        // the wrapped vault key. Runs before secureStore.clear() so the index
+        // key is removed through the repository's own path first.
+        evidenceRepository?.let { repo ->
+            try {
+                repo.deleteAll()
             } catch (t: Throwable) {
                 failures += t
             }
@@ -174,6 +196,13 @@ class SecureStoreAppDataController(
         }
         if (pinCredentialStore.isEnrolled) {
             failures += IllegalStateException("PIN credential remains after deletion")
+        }
+        evidenceRepository?.let { repo ->
+            runCatching {
+                if (repo.usage().itemCount != 0) {
+                    failures += IllegalStateException("Evidence items remain after deletion")
+                }
+            }.onFailure { failures += it }
         }
     }
 }

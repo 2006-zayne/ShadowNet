@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Article
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PrivacyTip
@@ -70,6 +71,7 @@ fun WorkspaceScreen(
     onNavigateToJournal: () -> Unit,
     onNavigateToResources: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
+    onNavigateToEvidence: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val themeMode = LocalThemeMode.current
@@ -87,6 +89,7 @@ fun WorkspaceScreen(
             onNavigateToJournal = onNavigateToJournal,
             onNavigateToResources = onNavigateToResources,
             onNavigateToPrivacy = onNavigateToPrivacy,
+            onNavigateToEvidence = onNavigateToEvidence,
             modifier = modifier
         )
     }
@@ -104,6 +107,7 @@ internal fun WorkspaceDashboard(
     onNavigateToJournal: () -> Unit,
     onNavigateToResources: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
+    onNavigateToEvidence: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -149,6 +153,7 @@ internal fun WorkspaceDashboard(
                     onNavigateToJournal = onNavigateToJournal,
                     onNavigateToResources = onNavigateToResources,
                     onNavigateToPrivacy = onNavigateToPrivacy,
+                    onNavigateToEvidence = onNavigateToEvidence,
                     modifier = Modifier
                         .padding(innerPadding)
                         .verticalScroll(rememberScrollState())
@@ -168,6 +173,7 @@ private fun WorkspaceContent(
     onNavigateToJournal: () -> Unit,
     onNavigateToResources: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
+    onNavigateToEvidence: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -195,7 +201,8 @@ private fun WorkspaceContent(
             onNavigateToAlertStatus = onNavigateToAlertStatus,
             onNavigateToJournal = onNavigateToJournal,
             onNavigateToResources = onNavigateToResources,
-            onNavigateToPrivacy = onNavigateToPrivacy
+            onNavigateToPrivacy = onNavigateToPrivacy,
+            onNavigateToEvidence = onNavigateToEvidence
         )
 
         PrototypeDisclaimer()
@@ -349,7 +356,8 @@ private fun NavigationSection(
     onNavigateToAlertStatus: () -> Unit,
     onNavigateToJournal: () -> Unit,
     onNavigateToResources: () -> Unit,
-    onNavigateToPrivacy: () -> Unit
+    onNavigateToPrivacy: () -> Unit,
+    onNavigateToEvidence: () -> Unit = {}
 ) {
     Column {
         ShadowSectionHeader(title = "Manage")
@@ -378,6 +386,13 @@ private fun NavigationSection(
                 icon = Icons.Filled.Article,
                 trailingText = uiState.journalEntryCount.toString(),
                 onClick = onNavigateToJournal
+            )
+            ShadowNavRow(
+                title = "Evidence vault",
+                supportingText = "Encrypted photos, video, audio and files",
+                icon = Icons.Filled.Image,
+                trailingText = uiState.evidenceCount.toString(),
+                onClick = onNavigateToEvidence
             )
             ShadowNavRow(
                 title = "Support resources",

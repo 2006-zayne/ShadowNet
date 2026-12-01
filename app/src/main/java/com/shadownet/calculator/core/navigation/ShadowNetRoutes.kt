@@ -43,6 +43,13 @@ object ShadowNetRoutes {
     const val RESOURCES = "resources"
     const val PRIVACY = "privacy"
 
+    // --- Evidence vault (SNET-07) ---
+    const val EVIDENCE = "evidence"
+    const val EVIDENCE_DETAIL = "evidence/detail"
+    const val EVIDENCE_CAPTURE_PHOTO = "evidence/capture/photo"
+    const val EVIDENCE_CAPTURE_VIDEO = "evidence/capture/video"
+    const val EVIDENCE_RECORD_AUDIO = "evidence/record/audio"
+
     /** Start destination is always the public calculator. */
     const val START_DESTINATION = CALCULATOR
 }
@@ -52,4 +59,5 @@ object NavArgs {
     const val CONTACT_ID = "contactId"
     const val ENTRY_ID = "entryId"
     const val ALERT_ID = "alertId"
+    const val EVIDENCE_ID = "evidenceId"
 }

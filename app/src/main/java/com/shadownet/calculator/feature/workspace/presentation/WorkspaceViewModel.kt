@@ -6,6 +6,7 @@ import com.shadownet.calculator.feature.alerts.data.PendingAlertStore
 import com.shadownet.calculator.feature.alerts.domain.AlertRecord
 import com.shadownet.calculator.feature.alerts.domain.AlertState
 import com.shadownet.calculator.feature.contacts.data.TrustedContactRepository
+import com.shadownet.calculator.feature.evidence.data.EvidenceRepository
 import com.shadownet.calculator.feature.journal.data.IncidentJournalRepository
 import com.shadownet.calculator.feature.journal.domain.IncidentEntry
 import com.shadownet.calculator.feature.contacts.domain.TrustedContact
@@ -42,7 +43,9 @@ class WorkspaceViewModel(
      * tests inject a test dispatcher scope. Do not pass a scope that outlives
      * the ViewModel in production wiring.
      */
-    private val observationScope: CoroutineScope? = null
+    private val observationScope: CoroutineScope? = null,
+    /** Evidence vault (SNET-07); optional so pre-existing wirings still work. */
+    private val evidenceRepository: EvidenceRepository? = null
 ) : ViewModel() {
 
     private val collectScope: CoroutineScope get() = observationScope ?: viewModelScope
@@ -69,9 +72,10 @@ class WorkspaceViewModel(
                     combine(
                         trustedContactRepository.observeContacts().asResult(),
                         incidentJournalRepository.observeEntries().asResult(),
-                        pendingAlertStore.observeRecords().asResult()
-                    ) { contacts, entries, records ->
-                        WorkspaceSnapshot(contacts, entries, records)
+                        pendingAlertStore.observeRecords().asResult(),
+                        evidenceUsageFlow().asResult()
+                    ) { contacts, entries, records, evidence ->
+                        WorkspaceSnapshot(contacts, entries, records, evidence)
                     }
                 }
                 .collect { snapshot ->
@@ -81,6 +85,8 @@ class WorkspaceViewModel(
                             trustedContactCount = snapshot.contactCount,
                             journalEntryCount = snapshot.journalCount,
                             pendingAlertCount = snapshot.pendingAlertCount,
+                            evidenceCount = snapshot.evidenceCount,
+                            evidenceBytes = snapshot.evidenceBytes,
                             lastAlertStateLabel = snapshot.latestRecord
                                 ?.let { describeAlertState(it) },
                             errorMessage = snapshot.firstError
@@ -90,9 +96,17 @@ class WorkspaceViewModel(
         }
     }
 
-    private fun <T> Flow<List<T>>.asResult(): Flow<SourceResult<List<T>>> =
-        map { SourceResult.Success(it) as SourceResult<List<T>> }
+    private fun <T> Flow<T>.asResult(): Flow<SourceResult<T>> =
+        map { SourceResult.Success(it) as SourceResult<T> }
             .catch { emit(SourceResult.Failure) }
+
+    /** Emits (count, encryptedBytes) for the vault; empty pair when unwired. */
+    private fun evidenceUsageFlow(): Flow<Pair<Int, Long>> {
+        val repo = evidenceRepository ?: return kotlinx.coroutines.flow.flowOf(0 to 0L)
+        return repo.observeInventory()
+            .map { items -> items.size to items.sumOf { it.encryptedSizeBytes } }
+            .catch { emit(0 to 0L) }
+    }
 
     private sealed interface SourceResult<out T> {
         data class Success<T>(val value: T) : SourceResult<T>
@@ -102,7 +116,8 @@ class WorkspaceViewModel(
     private data class WorkspaceSnapshot(
         val contacts: SourceResult<List<TrustedContact>>,
         val entries: SourceResult<List<IncidentEntry>>,
-        val records: SourceResult<List<AlertRecord>>
+        val records: SourceResult<List<AlertRecord>>,
+        val evidence: SourceResult<Pair<Int, Long>> = SourceResult.Success(0 to 0L)
     ) {
         val firstError: String?
             get() = if (contacts is SourceResult.Failure ||
@@ -124,6 +139,12 @@ class WorkspaceViewModel(
             get() = (records as? SourceResult.Success)?.value
                 ?.count { it.state == AlertState.QUEUED || it.state == AlertState.SENDING }
                 ?: 0
+
+        val evidenceCount: Int
+            get() = (evidence as? SourceResult.Success)?.value?.first ?: 0
+
+        val evidenceBytes: Long
+            get() = (evidence as? SourceResult.Success)?.value?.second ?: 0L
 
         val latestRecord: AlertRecord?
             get() = (records as? SourceResult.Success)?.value

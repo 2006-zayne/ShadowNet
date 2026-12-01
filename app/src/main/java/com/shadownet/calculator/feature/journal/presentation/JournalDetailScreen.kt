@@ -1,6 +1,7 @@
 package com.shadownet.calculator.feature.journal.presentation
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,9 +39,49 @@ import com.shadownet.calculator.core.designsystem.components.ShadowConfirmDialog
 import com.shadownet.calculator.core.designsystem.components.ShadowEmptyState
 import com.shadownet.calculator.core.designsystem.components.ShadowErrorState
 import com.shadownet.calculator.core.designsystem.components.ShadowLoadingState
+import com.shadownet.calculator.core.designsystem.components.ShadowButton
+import com.shadownet.calculator.core.designsystem.components.ShadowButtonVariant
 import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
 import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
+import com.shadownet.calculator.feature.evidence.domain.EvidenceType
+
+private fun evidenceTypeName(type: EvidenceType): String = when (type) {
+    EvidenceType.PHOTO -> "Photo"
+    EvidenceType.VIDEO -> "Video"
+    EvidenceType.AUDIO -> "Audio"
+    EvidenceType.DOCUMENT -> "Document"
+}
+
+private fun formatBytesLocal(bytes: Long): String = when {
+    bytes < 1024 -> "$bytes B"
+    bytes < 1024 * 1024 -> "%.1f KB".format(bytes / 1024.0)
+    bytes < 1024L * 1024 * 1024 -> "%.1f MB".format(bytes / (1024.0 * 1024))
+    else -> "%.2f GB".format(bytes / (1024.0 * 1024 * 1024))
+}
+
+@Composable
+private fun RowAttachment(
+    title: String,
+    subtitle: String,
+    onOpen: () -> Unit,
+    onDetach: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        ShadowButton(text = "Open", onClick = onOpen,
+            variant = ShadowButtonVariant.TEXT)
+        ShadowButton(text = "Detach", onClick = onDetach,
+            variant = ShadowButtonVariant.TEXT)
+    }
+}
 
 /**
  * Read-only entry detail screen (route `journal/detail?entryId=…`).
@@ -58,7 +99,9 @@ fun JournalDetailScreen(
     onEdit: (String) -> Unit,
     onDeleted: () -> Unit,
     onBack: () -> Unit,
-    onLock: (() -> Unit)? = null
+    onLock: (() -> Unit)? = null,
+    /** Opens an attached evidence item in the vault detail screen. */
+    onOpenEvidence: (String) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var confirmDelete by remember { mutableStateOf(false) }
@@ -151,6 +194,30 @@ fun JournalDetailScreen(
                             }
                         }
                         Spacer(modifier = Modifier.height(ShadowSpacing.md))
+
+                        // SNET-07: attached vault evidence. Detach removes the
+                        // association only — the encrypted evidence is kept.
+                        if (uiState.attachments.isNotEmpty()) {
+                            ShadowCard(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = "Attached evidence",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Spacer(modifier = Modifier.height(ShadowSpacing.xs))
+                                uiState.attachments.forEach { evidence ->
+                                    RowAttachment(
+                                        title = evidence.title,
+                                        subtitle = "${evidenceTypeName(evidence.type)} · " +
+                                            formatBytesLocal(evidence.encryptedSizeBytes),
+                                        onOpen = { onOpenEvidence(evidence.id) },
+                                        onDetach = { viewModel.detachEvidence(evidence.id) }
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(ShadowSpacing.md))
+                        }
+
                         Text(
                             text = "Private note stored only on this device. " +
                                 "It is not verified evidence.",

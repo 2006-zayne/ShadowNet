@@ -15,7 +15,8 @@ interface AppDataController {
     data class DeletionSummary(
         val contactCount: Int,
         val alertCount: Int,
-        val journalCount: Int
+        val journalCount: Int,
+        val evidenceCount: Int = 0
     )
 
     suspend fun deletionSummary(): DeletionSummary

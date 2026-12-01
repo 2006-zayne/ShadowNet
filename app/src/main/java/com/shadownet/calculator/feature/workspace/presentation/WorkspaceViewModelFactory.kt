@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.shadownet.calculator.feature.alerts.data.PendingAlertStore
 import com.shadownet.calculator.feature.contacts.data.TrustedContactRepository
+import com.shadownet.calculator.feature.evidence.data.EvidenceRepository
 import com.shadownet.calculator.feature.journal.data.IncidentJournalRepository
 
 /**
@@ -19,7 +20,8 @@ import com.shadownet.calculator.feature.journal.data.IncidentJournalRepository
 class WorkspaceViewModelFactory(
     private val trustedContactRepository: TrustedContactRepository,
     private val incidentJournalRepository: IncidentJournalRepository,
-    private val pendingAlertStore: PendingAlertStore
+    private val pendingAlertStore: PendingAlertStore,
+    private val evidenceRepository: EvidenceRepository? = null
 ) : ViewModelProvider.Factory {
 
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -30,7 +32,8 @@ class WorkspaceViewModelFactory(
         return WorkspaceViewModel(
             trustedContactRepository,
             incidentJournalRepository,
-            pendingAlertStore
+            pendingAlertStore,
+            evidenceRepository = evidenceRepository
         ) as T
     }
 }

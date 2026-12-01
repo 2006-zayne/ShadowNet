@@ -41,6 +41,16 @@ import com.shadownet.calculator.feature.contacts.presentation.ContactEditorScree
 import com.shadownet.calculator.feature.contacts.presentation.ContactEditorViewModel
 import com.shadownet.calculator.feature.contacts.presentation.ContactsScreen
 import com.shadownet.calculator.feature.contacts.presentation.ContactsViewModel
+import com.shadownet.calculator.feature.evidence.presentation.AudioRecordScreen
+import com.shadownet.calculator.feature.evidence.presentation.AudioRecordViewModel
+import com.shadownet.calculator.feature.evidence.presentation.CapturePhotoScreen
+import com.shadownet.calculator.feature.evidence.presentation.CapturePhotoViewModel
+import com.shadownet.calculator.feature.evidence.presentation.CaptureVideoScreen
+import com.shadownet.calculator.feature.evidence.presentation.CaptureVideoViewModel
+import com.shadownet.calculator.feature.evidence.presentation.EvidenceDetailScreen
+import com.shadownet.calculator.feature.evidence.presentation.EvidenceDetailViewModel
+import com.shadownet.calculator.feature.evidence.presentation.EvidenceVaultScreen
+import com.shadownet.calculator.feature.evidence.presentation.EvidenceVaultViewModel
 import com.shadownet.calculator.feature.journal.presentation.EntryEditorScreen
 import com.shadownet.calculator.feature.journal.presentation.EntryEditorViewModel
 import com.shadownet.calculator.feature.journal.presentation.JournalDetailScreen
@@ -103,7 +113,12 @@ private val PROTECTED_ROUTES = setOf(
     ShadowNetRoutes.JOURNAL_DETAIL,
     ShadowNetRoutes.JOURNAL_EDITOR,
     ShadowNetRoutes.RESOURCES,
-    ShadowNetRoutes.PRIVACY
+    ShadowNetRoutes.PRIVACY,
+    ShadowNetRoutes.EVIDENCE,
+    ShadowNetRoutes.EVIDENCE_DETAIL,
+    ShadowNetRoutes.EVIDENCE_CAPTURE_PHOTO,
+    ShadowNetRoutes.EVIDENCE_CAPTURE_VIDEO,
+    ShadowNetRoutes.EVIDENCE_RECORD_AUDIO
 )
 
 @Composable
@@ -158,7 +173,8 @@ private fun ShadowNetNavHost(dependencies: AppDependencies) {
                         WorkspaceViewModelFactory(
                             trustedContactRepository = dependencies.trustedContactRepository,
                             incidentJournalRepository = dependencies.incidentJournalRepository,
-                            pendingAlertStore = dependencies.pendingAlertStore
+                            pendingAlertStore = dependencies.pendingAlertStore,
+                            evidenceRepository = dependencies.evidenceRepository
                         )
                     }
                 )
@@ -170,7 +186,8 @@ private fun ShadowNetNavHost(dependencies: AppDependencies) {
                     onNavigateToAlertStatus = { navController.navigate(ShadowNetRoutes.ALERT_STATUS) },
                     onNavigateToJournal = { navController.navigate(ShadowNetRoutes.JOURNAL) },
                     onNavigateToResources = { navController.navigate(ShadowNetRoutes.RESOURCES) },
-                    onNavigateToPrivacy = { navController.navigate(ShadowNetRoutes.PRIVACY) }
+                    onNavigateToPrivacy = { navController.navigate(ShadowNetRoutes.PRIVACY) },
+                    onNavigateToEvidence = { navController.navigate(ShadowNetRoutes.EVIDENCE) }
                 )
             }
         }
@@ -353,7 +370,8 @@ private fun ShadowNetNavHost(dependencies: AppDependencies) {
                     factory = remember(entryId) {
                         JournalDetailViewModel.factory(
                             entryId = entryId,
-                            repository = dependencies.incidentJournalRepository
+                            repository = dependencies.incidentJournalRepository,
+                            evidenceRepository = dependencies.evidenceRepository
                         )
                     }
                 )
@@ -366,7 +384,12 @@ private fun ShadowNetNavHost(dependencies: AppDependencies) {
                     },
                     onDeleted = { navController.popBackStack() },
                     onBack = { navController.popBackStack() },
-                    onLock = { lockAndReturnToCalculator(navController, dependencies) }
+                    onLock = { lockAndReturnToCalculator(navController, dependencies) },
+                    onOpenEvidence = { evidenceId ->
+                        navController.navigate(
+                            "${ShadowNetRoutes.EVIDENCE_DETAIL}?${NavArgs.EVIDENCE_ID}=$evidenceId"
+                        )
+                    }
                 )
             }
         }
@@ -380,7 +403,8 @@ private fun ShadowNetNavHost(dependencies: AppDependencies) {
                     factory = remember(entryId) {
                         EntryEditorViewModel.factory(
                             entryId = entryId,
-                            repository = dependencies.incidentJournalRepository
+                            repository = dependencies.incidentJournalRepository,
+                            evidenceRepository = dependencies.evidenceRepository
                         )
                     }
                 )
@@ -388,7 +412,25 @@ private fun ShadowNetNavHost(dependencies: AppDependencies) {
                     viewModel = viewModel,
                     onSaved = { navController.popBackStack() },
                     onCancel = { navController.popBackStack() },
-                    onLock = { lockAndReturnToCalculator(navController, dependencies) }
+                    onLock = { lockAndReturnToCalculator(navController, dependencies) },
+                    onCapturePhoto = { journalEntryId ->
+                        navController.navigate(
+                            "${ShadowNetRoutes.EVIDENCE_CAPTURE_PHOTO}?" +
+                                "${NavArgs.ENTRY_ID}=$journalEntryId"
+                        )
+                    },
+                    onCaptureVideo = { journalEntryId ->
+                        navController.navigate(
+                            "${ShadowNetRoutes.EVIDENCE_CAPTURE_VIDEO}?" +
+                                "${NavArgs.ENTRY_ID}=$journalEntryId"
+                        )
+                    },
+                    onRecordAudio = { journalEntryId ->
+                        navController.navigate(
+                            "${ShadowNetRoutes.EVIDENCE_RECORD_AUDIO}?" +
+                                "${NavArgs.ENTRY_ID}=$journalEntryId"
+                        )
+                    }
                 )
             }
         }
@@ -435,6 +477,136 @@ private fun ShadowNetNavHost(dependencies: AppDependencies) {
                     },
                     onBack = { navController.popBackStack() },
                     onLock = { lockAndReturnToCalculator(navController, dependencies) }
+                )
+            }
+        }
+
+        // --- Evidence vault (SNET-07) ---
+        composable(ShadowNetRoutes.EVIDENCE) {
+            GuardedDestination(navController, dependencies) {
+                val viewModel: EvidenceVaultViewModel = viewModel(
+                    factory = remember {
+                        viewModelFactory {
+                            initializer {
+                                EvidenceVaultViewModel(dependencies.evidenceRepository)
+                            }
+                        }
+                    }
+                )
+                EvidenceVaultScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() },
+                    onLock = { lockAndReturnToCalculator(navController, dependencies) },
+                    onOpenEvidence = { evidenceId ->
+                        navController.navigate(
+                            "${ShadowNetRoutes.EVIDENCE_DETAIL}?${NavArgs.EVIDENCE_ID}=$evidenceId"
+                        )
+                    },
+                    onCapturePhoto = { navController.navigate(ShadowNetRoutes.EVIDENCE_CAPTURE_PHOTO) },
+                    onCaptureVideo = { navController.navigate(ShadowNetRoutes.EVIDENCE_CAPTURE_VIDEO) },
+                    onRecordAudio = { navController.navigate(ShadowNetRoutes.EVIDENCE_RECORD_AUDIO) }
+                )
+            }
+        }
+        composable(
+            route = "${ShadowNetRoutes.EVIDENCE_DETAIL}?${NavArgs.EVIDENCE_ID}={${NavArgs.EVIDENCE_ID}}",
+            arguments = listOf(optionalStringArg(NavArgs.EVIDENCE_ID))
+        ) { backStackEntry ->
+            GuardedDestination(navController, dependencies) {
+                val evidenceId = backStackEntry.arguments?.getString(NavArgs.EVIDENCE_ID) ?: ""
+                val viewModel: EvidenceDetailViewModel = viewModel(
+                    factory = remember(evidenceId) {
+                        EvidenceDetailViewModel.factory(
+                            evidenceId = evidenceId,
+                            repository = dependencies.evidenceRepository,
+                            journalRepository = dependencies.incidentJournalRepository
+                        )
+                    }
+                )
+                EvidenceDetailScreen(
+                    viewModel = viewModel,
+                    repository = dependencies.evidenceRepository,
+                    onBack = { navController.popBackStack() },
+                    onLock = { lockAndReturnToCalculator(navController, dependencies) },
+                    onDeleted = { navController.popBackStack() }
+                )
+            }
+        }
+        composable(
+            route = "${ShadowNetRoutes.EVIDENCE_CAPTURE_PHOTO}?${NavArgs.ENTRY_ID}={${NavArgs.ENTRY_ID}}",
+            arguments = listOf(optionalStringArg(NavArgs.ENTRY_ID))
+        ) { backStackEntry ->
+            GuardedDestination(navController, dependencies) {
+                val journalEntryId = backStackEntry.arguments?.getString(NavArgs.ENTRY_ID)
+                val viewModel: CapturePhotoViewModel = viewModel(
+                    factory = remember(journalEntryId) {
+                        viewModelFactory {
+                            initializer {
+                                CapturePhotoViewModel(
+                                    repository = dependencies.evidenceRepository,
+                                    journalEntryId = journalEntryId
+                                )
+                            }
+                        }
+                    }
+                )
+                CapturePhotoScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() },
+                    onLock = { lockAndReturnToCalculator(navController, dependencies) },
+                    onSaved = { navController.popBackStack() }
+                )
+            }
+        }
+        composable(
+            route = "${ShadowNetRoutes.EVIDENCE_CAPTURE_VIDEO}?${NavArgs.ENTRY_ID}={${NavArgs.ENTRY_ID}}",
+            arguments = listOf(optionalStringArg(NavArgs.ENTRY_ID))
+        ) { backStackEntry ->
+            GuardedDestination(navController, dependencies) {
+                val journalEntryId = backStackEntry.arguments?.getString(NavArgs.ENTRY_ID)
+                val viewModel: CaptureVideoViewModel = viewModel(
+                    factory = remember(journalEntryId) {
+                        viewModelFactory {
+                            initializer {
+                                CaptureVideoViewModel(
+                                    repository = dependencies.evidenceRepository,
+                                    journalEntryId = journalEntryId
+                                )
+                            }
+                        }
+                    }
+                )
+                CaptureVideoScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() },
+                    onLock = { lockAndReturnToCalculator(navController, dependencies) },
+                    onSaved = { navController.popBackStack() }
+                )
+            }
+        }
+        composable(
+            route = "${ShadowNetRoutes.EVIDENCE_RECORD_AUDIO}?${NavArgs.ENTRY_ID}={${NavArgs.ENTRY_ID}}",
+            arguments = listOf(optionalStringArg(NavArgs.ENTRY_ID))
+        ) { backStackEntry ->
+            GuardedDestination(navController, dependencies) {
+                val journalEntryId = backStackEntry.arguments?.getString(NavArgs.ENTRY_ID)
+                val viewModel: AudioRecordViewModel = viewModel(
+                    factory = remember(journalEntryId) {
+                        viewModelFactory {
+                            initializer {
+                                AudioRecordViewModel(
+                                    repository = dependencies.evidenceRepository,
+                                    journalEntryId = journalEntryId
+                                )
+                            }
+                        }
+                    }
+                )
+                AudioRecordScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() },
+                    onLock = { lockAndReturnToCalculator(navController, dependencies) },
+                    onSaved = { navController.popBackStack() }
                 )
             }
         }

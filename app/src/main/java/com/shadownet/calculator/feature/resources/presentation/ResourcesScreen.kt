@@ -8,30 +8,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import com.shadownet.calculator.core.designsystem.components.ProtectedScreen
 import com.shadownet.calculator.core.designsystem.components.ProtectedWindowEffect
 import com.shadownet.calculator.core.designsystem.components.ShadowCard
 import com.shadownet.calculator.core.designsystem.components.ShadowEmptyState
 import com.shadownet.calculator.core.designsystem.components.ShadowErrorState
-import androidx.compose.material.icons.filled.Lock
 import com.shadownet.calculator.core.designsystem.components.ShadowLoadingState
 import com.shadownet.calculator.core.designsystem.components.ShadowSectionHeader
 import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
@@ -58,7 +48,6 @@ private fun categoryLabel(category: SupportResource.Category): String = when (ca
  * @param onBack return to the previous destination.
  * @param onLock lock the session and return to the calculator.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ResourcesScreen(
     viewModel: ResourcesViewModel,
@@ -71,31 +60,10 @@ fun ResourcesScreen(
     ShadowNetTheme(themeMode = themeMode) {
     ProtectedWindowEffect()
 
-    Scaffold(
-        modifier = Modifier.semantics { paneTitle = "Support resources" },
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text("Support resources") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
-                },
-                actions = {
-                    if (onLock != null) {
-                        IconButton(onClick = onLock) {
-                            Icon(
-                                imageVector = Icons.Filled.Lock,
-                                contentDescription = "Lock private space"
-                            )
-                        }
-                    }
-                }
-            )
-        }
+    ProtectedScreen(
+        title = "Support resources",
+        onBack = onBack,
+        onLock = onLock
     ) { padding ->
         when {
             uiState.isLoading -> ShadowLoadingState(message = "Loading resources")

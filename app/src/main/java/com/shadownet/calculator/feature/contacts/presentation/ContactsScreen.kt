@@ -7,21 +7,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,13 +25,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.shadownet.calculator.core.designsystem.components.ProtectedScreen
 import com.shadownet.calculator.core.designsystem.components.ProtectedWindowEffect
 import com.shadownet.calculator.core.designsystem.components.ShadowButton
 import com.shadownet.calculator.core.designsystem.components.ShadowButtonVariant
@@ -45,11 +37,9 @@ import com.shadownet.calculator.core.designsystem.components.ShadowConfirmDialog
 import com.shadownet.calculator.core.designsystem.components.ShadowEmptyState
 import com.shadownet.calculator.core.designsystem.components.ShadowErrorState
 import com.shadownet.calculator.core.designsystem.components.ShadowLoadingState
-import com.shadownet.calculator.core.designsystem.components.ShadowMinTouchTarget
 import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
 import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
-import com.shadownet.calculator.core.designsystem.theme.ThemeMode
 import com.shadownet.calculator.feature.contacts.domain.TrustedContact
 
 /**
@@ -80,10 +70,10 @@ fun ContactsScreen(
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         var contactPendingDelete by remember { mutableStateOf<TrustedContact?>(null) }
 
-        Scaffold(
-            topBar = {
-                ContactsHeader(title = "Trusted contacts", onBack = onBack, onLock = onLock)
-            },
+        ProtectedScreen(
+            title = "Trusted contacts",
+            onBack = onBack,
+            onLock = onLock,
             bottomBar = {
                 Column(
                     modifier = Modifier
@@ -157,44 +147,6 @@ fun ContactsScreen(
             )
         }
     }
-}
-
-@Composable
-private fun ContactsHeader(title: String, onBack: () -> Unit, onLock: (() -> Unit)? = null) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = ShadowMinTouchTarget)
-            .padding(horizontal = ShadowSpacing.xs),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = onBack) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
-                tint = MaterialTheme.colorScheme.onSurface
-            )
-        }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier
-                .weight(1f)
-                .semantics { paneTitle = title }
-        )
-        if (onLock != null) {
-            IconButton(onClick = onLock) {
-                Icon(
-                    imageVector = Icons.Filled.Lock,
-                    contentDescription = "Lock private space",
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
-    }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable

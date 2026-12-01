@@ -70,6 +70,77 @@ fun ShadowSectionHeader(
 }
 
 /**
+ * Prominent tappable action tile for primary workspace functions
+ * (capture photo/video/audio, import). Larger than [ShadowNavRow]; used in
+ * the adaptive capture grid. Always exposes a merged content description and
+ * button role; minimum 48 dp target, grows with large-font text.
+ */
+@Composable
+fun ShadowActionCard(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    supportingText: String? = null,
+    enabled: Boolean = true
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = ShadowMinTouchTarget * 2)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = buildString {
+                    append(title)
+                    if (!supportingText.isNullOrBlank()) append(". $supportingText")
+                }
+                role = Role.Button
+            },
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(ShadowSpacing.md),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (icon != null) {
+                androidx.compose.material3.Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.secondaryContainer
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(ShadowSpacing.sm)
+                    )
+                }
+                Spacer(modifier = Modifier.width(ShadowSpacing.md))
+            }
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (!supportingText.isNullOrBlank()) {
+                    Text(
+                        text = supportingText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
  * Tappable list row for navigation destinations (dashboard shortcuts, settings
  * entries). Always exposes a content description and button role.
  */

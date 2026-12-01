@@ -10,6 +10,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -57,7 +58,10 @@ fun ShadowTopBar(
         },
         navigationIcon = {
             if (onBack != null) {
-                IconButton(onClick = onBack) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.size(ShadowMinTouchTarget)
+                ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back"
@@ -68,7 +72,10 @@ fun ShadowTopBar(
         actions = {
             actions()
             if (onLock != null) {
-                IconButton(onClick = onLock) {
+                IconButton(
+                    onClick = onLock,
+                    modifier = Modifier.size(ShadowMinTouchTarget)
+                ) {
                     Icon(
                         imageVector = Icons.Filled.Lock,
                         contentDescription = "Lock private space"

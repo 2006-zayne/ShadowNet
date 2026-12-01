@@ -3,6 +3,7 @@ package com.shadownet.calculator.feature.evidence.presentation
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -33,7 +35,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -54,11 +55,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.shadownet.calculator.core.designsystem.components.ProtectedScreen
 import com.shadownet.calculator.core.designsystem.components.ProtectedWindowEffect
 import com.shadownet.calculator.core.designsystem.components.ShadowButton
 import com.shadownet.calculator.core.designsystem.components.ShadowButtonVariant
+import com.shadownet.calculator.core.designsystem.components.ShadowConfirmDialog
 import com.shadownet.calculator.core.designsystem.components.ShadowTextField
-import com.shadownet.calculator.core.designsystem.components.ShadowTopBar
 import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
 import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
@@ -129,16 +131,18 @@ private fun CapturePhotoContent(
         }
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            ShadowTopBar(
-                title = "Take photo",
-                onBack = onBack,
-                onLock = onLock
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background
+    var confirmDiscard by remember { mutableStateOf(false) }
+    val hasUnSavedCapture = uiState.phase == CAPTURED
+
+    // Back with an unsaved capture asks before discarding; back at any other
+    // phase leaves normally (camera/mic release is handled by unbinding).
+    BackHandler(enabled = hasUnSavedCapture) { confirmDiscard = true }
+
+    ProtectedScreen(
+        title = "Take photo",
+        onBack = onBack,
+        onLock = onLock,
+        modifier = modifier
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -169,6 +173,21 @@ private fun CapturePhotoContent(
                 )
             }
         }
+    }
+
+    if (confirmDiscard) {
+        ShadowConfirmDialog(
+            title = "Discard photo?",
+            message = "The captured photo has not been saved to the vault. " +
+                "Discarding deletes the temporary file from this device.",
+            confirmLabel = "Discard",
+            onConfirm = {
+                confirmDiscard = false
+                viewModel.cancel(onSaved)
+            },
+            onDismiss = { confirmDiscard = false },
+            destructive = true
+        )
     }
 }
 
@@ -352,7 +371,8 @@ private fun CapturedPreviewPane(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .imePadding(),
         verticalArrangement = Arrangement.spacedBy(ShadowSpacing.md)
     ) {
         Text(

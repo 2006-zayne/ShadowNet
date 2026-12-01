@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -21,26 +22,28 @@ import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.shadownet.calculator.core.designsystem.components.ProtectedScreen
 import com.shadownet.calculator.core.designsystem.components.ProtectedWindowEffect
 import com.shadownet.calculator.core.designsystem.components.ShadowButton
 import com.shadownet.calculator.core.designsystem.components.ShadowButtonVariant
@@ -49,7 +52,6 @@ import com.shadownet.calculator.core.designsystem.components.ShadowErrorState
 import com.shadownet.calculator.core.designsystem.components.ShadowLoadingState
 import com.shadownet.calculator.core.designsystem.components.ShadowSectionHeader
 import com.shadownet.calculator.core.designsystem.components.ShadowTextField
-import com.shadownet.calculator.core.designsystem.components.ShadowTopBar
 import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
 import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
@@ -79,6 +81,12 @@ fun EvidenceVaultScreen(
     onCapturePhoto: () -> Unit,
     onCaptureVideo: () -> Unit,
     onRecordAudio: () -> Unit,
+    /**
+     * SNET-07.1: when true, the document import picker opens once on entry.
+     * Used by the workspace "Import files" action so capture/import is a
+     * first-class workspace function rather than a vault-only control.
+     */
+    autoImportFiles: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val themeMode = LocalThemeMode.current
@@ -96,6 +104,7 @@ fun EvidenceVaultScreen(
             onCapturePhoto = onCapturePhoto,
             onCaptureVideo = onCaptureVideo,
             onRecordAudio = onRecordAudio,
+            autoImportFiles = autoImportFiles,
             onQueryChange = viewModel::setQuery,
             onTypeFilter = viewModel::setTypeFilter,
             onToggleSort = viewModel::toggleSort,
@@ -121,6 +130,7 @@ private fun EvidenceVaultContent(
     onCapturePhoto: () -> Unit,
     onCaptureVideo: () -> Unit,
     onRecordAudio: () -> Unit,
+    autoImportFiles: Boolean = false,
     onQueryChange: (String) -> Unit,
     onTypeFilter: (EvidenceType?) -> Unit,
     onToggleSort: () -> Unit,
@@ -136,24 +146,40 @@ private fun EvidenceVaultContent(
         ActivityResultContracts.OpenDocument()
     ) { uri -> if (uri != null) onImportUris(listOf(uri)) }
 
-    Scaffold(
-        modifier = modifier
-            .fillMaxSize()
-            .semantics { paneTitle = "Evidence vault" },
-        topBar = {
-            ShadowTopBar(
-                title = "Evidence Vault",
-                onBack = onBack,
-                onLock = onLock
+    // Workspace "Import files" entry point: open the file picker once.
+    // rememberSaveable survives configuration changes so rotation does not
+    // re-launch the picker.
+    var autoImportLaunched by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(autoImportFiles) {
+        if (autoImportFiles && !autoImportLaunched) {
+            autoImportLaunched = true
+            documentPicker.launch(
+                arrayOf(
+                    "image/*",
+                    "video/*",
+                    "audio/*",
+                    "application/pdf",
+                    "text/plain",
+                    "application/msword",
+                    "application/vnd.openxmlformats-officedocument.*"
+                )
             )
-        },
-        containerColor = MaterialTheme.colorScheme.background
+        }
+    }
+
+    ProtectedScreen(
+        title = "Evidence Vault",
+        onBack = onBack,
+        onLock = onLock,
+        paneTitle = "Evidence vault",
+        modifier = modifier
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .padding(innerPadding)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = ShadowSpacing.md),
             verticalArrangement = Arrangement.spacedBy(ShadowSpacing.md)
         ) {

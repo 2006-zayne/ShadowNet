@@ -60,4 +60,10 @@ object NavArgs {
     const val ENTRY_ID = "entryId"
     const val ALERT_ID = "alertId"
     const val EVIDENCE_ID = "evidenceId"
+
+    /**
+     * SNET-07.1: `"true"` opens the evidence vault's file picker once on
+     * entry (workspace "Import files" action). Absent/false = normal vault.
+     */
+    const val AUTO_IMPORT = "autoImport"
 }

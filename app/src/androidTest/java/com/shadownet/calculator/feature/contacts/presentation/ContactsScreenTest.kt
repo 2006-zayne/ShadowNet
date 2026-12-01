@@ -80,6 +80,10 @@ class ContactsScreenTest {
         // Not deleted until confirmed.
         assertEquals(emptyList<String>(), repo.removedIds)
         composeRule.onNodeWithText("Delete").performClick()
+        // Deletion runs through the ViewModel coroutine; wait for it.
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            repo.removedIds.isNotEmpty()
+        }
         assertEquals(listOf(contact.id), repo.removedIds)
     }
 

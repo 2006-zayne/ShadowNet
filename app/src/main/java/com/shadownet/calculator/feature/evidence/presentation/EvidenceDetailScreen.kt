@@ -10,12 +10,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,10 +29,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.shadownet.calculator.core.designsystem.components.ProtectedScreen
 import com.shadownet.calculator.core.designsystem.components.ProtectedWindowEffect
 import com.shadownet.calculator.core.designsystem.components.ShadowButton
 import com.shadownet.calculator.core.designsystem.components.ShadowButtonVariant
@@ -43,7 +43,6 @@ import com.shadownet.calculator.core.designsystem.components.ShadowLoadingState
 import com.shadownet.calculator.core.designsystem.components.ShadowSectionHeader
 import com.shadownet.calculator.core.designsystem.components.ShadowStatusChip
 import com.shadownet.calculator.core.designsystem.components.ShadowTextField
-import com.shadownet.calculator.core.designsystem.components.ShadowTopBar
 import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
 import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
@@ -123,14 +122,12 @@ private fun EvidenceDetailContent(
         }
     }
 
-    Scaffold(
+    ProtectedScreen(
+        title = "Evidence",
+        onBack = onBack,
+        onLock = onLock,
+        paneTitle = "Evidence details",
         modifier = modifier
-            .fillMaxSize()
-            .semantics { paneTitle = "Evidence details" },
-        topBar = {
-            ShadowTopBar(title = "Evidence", onBack = onBack, onLock = onLock)
-        },
-        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         when {
             uiState.isLoading -> ShadowLoadingState(
@@ -149,6 +146,7 @@ private fun EvidenceDetailContent(
                         .padding(innerPadding)
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
+                        .imePadding()
                         .padding(horizontal = ShadowSpacing.md),
                     verticalArrangement = Arrangement.spacedBy(ShadowSpacing.md)
                 ) {

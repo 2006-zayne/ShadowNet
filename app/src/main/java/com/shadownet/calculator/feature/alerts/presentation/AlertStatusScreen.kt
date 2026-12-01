@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,9 +17,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.shadownet.calculator.core.designsystem.components.ProtectedScreen
 import com.shadownet.calculator.core.designsystem.components.ProtectedWindowEffect
 import com.shadownet.calculator.core.designsystem.components.ShadowButton
 import com.shadownet.calculator.core.designsystem.components.ShadowButtonVariant
@@ -63,10 +62,10 @@ fun AlertStatusScreen(
         val actionError by viewModel.actionError.collectAsStateWithLifecycle()
         var cancelTarget by remember { mutableStateOf<AlertRecord?>(null) }
 
-        Scaffold(
-            topBar = {
-                AlertScreenHeader(title = "Alert status", onBack = onBack, onLock = onLock)
-            }
+        ProtectedScreen(
+            title = "Alert status",
+            onBack = onBack,
+            onLock = onLock
         ) { padding ->
             when {
                 uiState.isLoading -> ShadowLoadingState(message = "Loading alert status")

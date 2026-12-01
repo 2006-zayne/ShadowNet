@@ -8,19 +8,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -28,6 +27,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.shadownet.calculator.core.designsystem.components.ProtectedScreen
 import com.shadownet.calculator.core.designsystem.components.ProtectedWindowEffect
 import com.shadownet.calculator.core.designsystem.components.ShadowButton
 import com.shadownet.calculator.core.designsystem.components.ShadowButtonVariant
@@ -72,10 +72,10 @@ fun AlertSetupScreen(
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         val isPreparing by viewModel.isPreparing.collectAsStateWithLifecycle()
 
-        Scaffold(
-            topBar = {
-                AlertScreenHeader(title = "Prepare alert", onBack = onBack, onLock = onLock)
-            },
+        ProtectedScreen(
+            title = "Prepare alert",
+            onBack = onBack,
+            onLock = onLock,
             bottomBar = {
                 Column(
                     modifier = Modifier
@@ -109,7 +109,8 @@ fun AlertSetupScreen(
                 else -> LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(padding),
+                        .padding(padding)
+                        .imePadding(),
                     contentPadding = PaddingValues(ShadowSpacing.md),
                     verticalArrangement = Arrangement.spacedBy(ShadowSpacing.sm)
                 ) {

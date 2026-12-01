@@ -2,10 +2,9 @@ package com.shadownet.calculator.feature.workspace.presentation
 
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -16,7 +15,10 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * Semantics-level tests for the workspace dashboard. These assert structure,
+ * Semantics-level tests for the rebuilt workspace dashboard (SNET-07.1).
+ * Action cards and nav rows merge descendants into one node whose
+ * contentDescription carries the title plus supporting/count text, so
+ * assertions target those descriptions. These tests assert structure,
  * labels and callback wiring only — they do not prove TalkBack behavior.
  */
 class WorkspaceScreenTest {
@@ -30,7 +32,8 @@ class WorkspaceScreenTest {
         journalEntryCount = 3,
         pendingAlertCount = 1,
         lastAlertStateLabel = "Simulated alert delivery — no real alert was sent",
-        errorMessage = null
+        errorMessage = null,
+        evidenceCount = 4
     )
 
     private fun showDashboard(
@@ -41,7 +44,12 @@ class WorkspaceScreenTest {
         onNavigateToAlertStatus: () -> Unit = {},
         onNavigateToJournal: () -> Unit = {},
         onNavigateToResources: () -> Unit = {},
-        onNavigateToPrivacy: () -> Unit = {}
+        onNavigateToPrivacy: () -> Unit = {},
+        onNavigateToEvidence: () -> Unit = {},
+        onCapturePhoto: () -> Unit = {},
+        onCaptureVideo: () -> Unit = {},
+        onRecordAudio: () -> Unit = {},
+        onImportFiles: () -> Unit = {}
     ) {
         composeRule.setContent {
             ShadowNetTheme {
@@ -54,54 +62,112 @@ class WorkspaceScreenTest {
                     onNavigateToAlertStatus = onNavigateToAlertStatus,
                     onNavigateToJournal = onNavigateToJournal,
                     onNavigateToResources = onNavigateToResources,
-                    onNavigateToPrivacy = onNavigateToPrivacy
+                    onNavigateToPrivacy = onNavigateToPrivacy,
+                    onNavigateToEvidence = onNavigateToEvidence,
+                    onCapturePhoto = onCapturePhoto,
+                    onCaptureVideo = onCaptureVideo,
+                    onRecordAudio = onRecordAudio,
+                    onImportFiles = onImportFiles
                 )
             }
         }
     }
 
-    @Test
-    fun dashboardShowsHeaderSummaryAndNavigation() {
-        showDashboard()
-
-        composeRule.onNodeWithText("Private space").assertIsDisplayed()
-        // "Trusted contacts" appears in both the summary stat and the nav row.
-        assertEquals(
-            2,
-            composeRule.onAllNodesWithText("Trusted contacts")
-                .fetchSemanticsNodes().size
-        )
-        composeRule.onNodeWithText("Incident journal entries").assertIsDisplayed()
-        composeRule.onNodeWithText("Pending alerts").assertIsDisplayed()
-        composeRule.onNodeWithText("Incident journal").assertIsDisplayed()
-        composeRule.onNodeWithText("Evidence vault").assertIsDisplayed()
-        composeRule.onNodeWithText("Support resources").assertIsDisplayed()
-        composeRule.onNodeWithText("Privacy settings").assertIsDisplayed()
-        // Demonstration labeling is present and honest.
-        composeRule.onNodeWithText("Demonstration alert").assertIsDisplayed()
-        composeRule.onNodeWithText(
-            "Start demonstration alert", substring = true
-        ).assertIsDisplayed()
-        composeRule.onNodeWithText(
-            "Simulated alert delivery — no real alert was sent", substring = true
-        ).assertIsDisplayed()
+    /** Asserts a merged node with the given content description exists. */
+    private fun assertDescriptionExists(description: String) {
+        val nodes = composeRule.onAllNodes(
+            hasContentDescription(description, substring = false)
+        ).fetchSemanticsNodes()
+        assertTrue("Expected node with description: $description", nodes.isNotEmpty())
     }
 
     @Test
-    fun lockActionAndNavigationCallbacksFire() {
+    fun dashboardShowsCaptureActionsAndManageRows() {
+        showDashboard()
+
+        composeRule.onNodeWithText("Private space").assertIsDisplayed()
+
+        // Four primary capture actions must be prominent and labeled.
+        composeRule.onNodeWithContentDescription("Take photo", substring = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Record video", substring = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Record audio", substring = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Import files", substring = true)
+            .assertIsDisplayed()
+
+        // Management navigation rows, including counts in their descriptions.
+        // Lower rows sit below the fold on small screens, so assert existence.
+        assertDescriptionExists(
+            "Evidence vault. Encrypted photos, video, audio and files. 4"
+        )
+        assertDescriptionExists("Incident journal. Private dated entries. 3")
+        assertDescriptionExists("Trusted contacts. People you choose for alerts. 2")
+        assertDescriptionExists(
+            "Safety and alerts. 1 demonstration alert(s) pending. 1 pending"
+        )
+        assertDescriptionExists(
+            "Support resources. Verified or clearly labeled demo content"
+        )
+        assertDescriptionExists("Privacy and settings. Theme, data controls and about")
+
+        // Honest prototype labeling remains (below the fold on small screens).
+        assertTrue(
+            composeRule.onAllNodes(
+                hasText("Academic prototype. Demonstration data only", substring = true)
+            ).fetchSemanticsNodes().isNotEmpty()
+        )
+    }
+
+    @Test
+    fun captureActionsFireDirectNavigationCallbacks() {
+        var photo = 0
+        var video = 0
+        var audio = 0
+        var import = 0
+        showDashboard(
+            onCapturePhoto = { photo++ },
+            onCaptureVideo = { video++ },
+            onRecordAudio = { audio++ },
+            onImportFiles = { import++ }
+        )
+
+        composeRule.onNodeWithContentDescription("Take photo", substring = true)
+            .assertHasClickAction()
+            .performClick()
+        assertEquals(1, photo)
+
+        composeRule.onNodeWithContentDescription("Record video", substring = true)
+            .performClick()
+        assertEquals(1, video)
+
+        composeRule.onNodeWithContentDescription("Record audio", substring = true)
+            .performClick()
+        assertEquals(1, audio)
+
+        composeRule.onNodeWithContentDescription("Import files", substring = true)
+            .performClick()
+        assertEquals(1, import)
+    }
+
+    @Test
+    fun manageRowsAndLockFireCallbacks() {
         var locks = 0
         var contacts = 0
         var alerts = 0
         var journal = 0
         var resources = 0
         var privacy = 0
+        var evidence = 0
         showDashboard(
             onLock = { locks++ },
             onNavigateToContacts = { contacts++ },
             onNavigateToAlertSetup = { alerts++ },
             onNavigateToJournal = { journal++ },
             onNavigateToResources = { resources++ },
-            onNavigateToPrivacy = { privacy++ }
+            onNavigateToPrivacy = { privacy++ },
+            onNavigateToEvidence = { evidence++ }
         )
 
         composeRule.onNodeWithContentDescription("Lock private space")
@@ -109,31 +175,29 @@ class WorkspaceScreenTest {
             .performClick()
         assertEquals(1, locks)
 
-        // The clickable nav row (not the summary stat) must receive the tap.
-        composeRule.onNode(hasText("Trusted contacts") and hasClickAction())
+        composeRule.onNodeWithContentDescription("Evidence vault", substring = true)
+            .performClick()
+        assertEquals(1, evidence)
+
+        composeRule.onNodeWithContentDescription("Trusted contacts", substring = true)
             .performClick()
         assertEquals(1, contacts)
 
-        composeRule.onNodeWithText("Start demonstration alert", substring = true)
+        composeRule.onNodeWithContentDescription("Safety and alerts", substring = true)
             .performClick()
         assertEquals(1, alerts)
 
-        composeRule.onNodeWithText("Incident journal").performClick()
+        composeRule.onNodeWithContentDescription("Incident journal", substring = true)
+            .performClick()
         assertEquals(1, journal)
 
-        composeRule.onNodeWithText("Support resources").performClick()
+        composeRule.onNodeWithContentDescription("Support resources", substring = true)
+            .performClick()
         assertEquals(1, resources)
 
-        composeRule.onNodeWithText("Privacy settings").performClick()
+        composeRule.onNodeWithContentDescription("Privacy and settings", substring = true)
+            .performClick()
         assertEquals(1, privacy)
-    }
-
-    @Test
-    fun pendingAlertsShowTextAndChipNotColorOnly() {
-        showDashboard()
-        // "1 pending" chip text and "1 waiting" supporting text both exist.
-        composeRule.onNodeWithText("1 pending").assertIsDisplayed()
-        composeRule.onNodeWithText("1 waiting").assertIsDisplayed()
     }
 
     @Test
@@ -153,7 +217,8 @@ class WorkspaceScreenTest {
                         errorMessage = "Some workspace information could not be loaded. Try again.",
                         trustedContactCount = 0,
                         journalEntryCount = 0,
-                        pendingAlertCount = 0
+                        pendingAlertCount = 0,
+                        evidenceCount = 0
                     ),
                     onRetry = { retries++ },
                     onLock = {},

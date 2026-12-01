@@ -2,6 +2,7 @@ package com.shadownet.calculator.feature.evidence.presentation
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -37,7 +39,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -59,11 +60,12 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.shadownet.calculator.core.designsystem.components.ProtectedScreen
 import com.shadownet.calculator.core.designsystem.components.ProtectedWindowEffect
 import com.shadownet.calculator.core.designsystem.components.ShadowButton
 import com.shadownet.calculator.core.designsystem.components.ShadowButtonVariant
+import com.shadownet.calculator.core.designsystem.components.ShadowConfirmDialog
 import com.shadownet.calculator.core.designsystem.components.ShadowTextField
-import com.shadownet.calculator.core.designsystem.components.ShadowTopBar
 import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
 import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
@@ -132,12 +134,17 @@ private fun CaptureVideoContent(
         else cameraPermission.launch(Manifest.permission.CAMERA)
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            ShadowTopBar(title = "Record video", onBack = onBack, onLock = onLock)
-        },
-        containerColor = MaterialTheme.colorScheme.background
+    var confirmDiscard by remember { mutableStateOf(false) }
+    val hasUnSavedRecording = uiState.phase == RECORDED
+
+    // Back with an unsaved recording asks before discarding.
+    BackHandler(enabled = hasUnSavedRecording) { confirmDiscard = true }
+
+    ProtectedScreen(
+        title = "Record video",
+        onBack = onBack,
+        onLock = onLock,
+        modifier = modifier
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -161,6 +168,21 @@ private fun CaptureVideoContent(
                 else -> MessagePane(uiState.errorMessage ?: "Done")
             }
         }
+    }
+
+    if (confirmDiscard) {
+        ShadowConfirmDialog(
+            title = "Discard recording?",
+            message = "The recording has not been saved to the vault. " +
+                "Discarding deletes the temporary file from this device.",
+            confirmLabel = "Discard",
+            onConfirm = {
+                confirmDiscard = false
+                viewModel.cancel(onSaved)
+            },
+            onDismiss = { confirmDiscard = false },
+            destructive = true
+        )
     }
 }
 
@@ -265,6 +287,10 @@ private fun VideoPreviewPane(
             // The VideoRecordEvent.Finalize callback reports the file.
         }
     }
+
+    // Back while recording stops and finalizes first — the clip is then
+    // offered for explicit save/discard rather than abandoned.
+    BackHandler(enabled = uiState.isRecording) { stopRecording() }
 
     Box(modifier = modifier.fillMaxWidth()) {
         AndroidView(
@@ -419,7 +445,8 @@ private fun RecordedPane(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .imePadding(),
         verticalArrangement = Arrangement.spacedBy(ShadowSpacing.md)
     ) {
         Text("Review recording", style = MaterialTheme.typography.titleMedium)

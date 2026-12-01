@@ -1,6 +1,8 @@
 package com.shadownet.calculator.feature.workspace.presentation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,55 +13,54 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Article
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.automirrored.filled.Article
+import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PrivacyTip
-import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.filled.SafetyDivider
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.shadownet.calculator.core.designsystem.components.ProtectedScreen
 import com.shadownet.calculator.core.designsystem.components.ProtectedWindowEffect
-import com.shadownet.calculator.core.designsystem.components.ShadowButton
-import com.shadownet.calculator.core.designsystem.components.ShadowButtonVariant
+import com.shadownet.calculator.core.designsystem.components.ShadowActionCard
 import com.shadownet.calculator.core.designsystem.components.ShadowCard
 import com.shadownet.calculator.core.designsystem.components.ShadowErrorState
 import com.shadownet.calculator.core.designsystem.components.ShadowLoadingState
 import com.shadownet.calculator.core.designsystem.components.ShadowNavRow
 import com.shadownet.calculator.core.designsystem.components.ShadowSectionHeader
-import com.shadownet.calculator.core.designsystem.components.ShadowStatusChip
-import com.shadownet.calculator.core.designsystem.components.ShadowTopBar
 import com.shadownet.calculator.core.designsystem.theme.LocalThemeMode
 import com.shadownet.calculator.core.designsystem.theme.ShadowNetTheme
 import com.shadownet.calculator.core.designsystem.theme.ShadowSpacing
-import com.shadownet.calculator.core.designsystem.theme.ShadowStatusTone
 import com.shadownet.calculator.core.designsystem.theme.ThemeMode
 
 /**
  * Private workspace dashboard (route `ShadowNetRoutes.WORKSPACE`).
  *
- * Applies [ShadowNetTheme] and [ProtectedWindowEffect] per the protected-screen
- * contract. All navigation is expressed as callbacks so this screen never imports
- * another feature's presentation code; the NavHost owner maps them to routes.
+ * Evidence capture is a primary function: four prominent actions (photo,
+ * video, audio, import) sit above the management navigation. All navigation is
+ * expressed as callbacks so this screen never imports another feature's
+ * presentation code; the NavHost owner maps them to routes.
  *
- * @param onLock invoked by the top-bar lock action; host wires it to
- *   `SessionManager.lock()` (and any required navigation to the auth route).
+ * System back at the workspace root exits the protected session safely
+ * (returns to the calculator and locks) — the same path as the lock action.
+ *
+ * @param onLock invoked by the top-bar lock action and by system back; the
+ *   host wires it to `SessionManager.lock()` plus navigation to the
+ *   calculator.
  */
 @Composable
 fun WorkspaceScreen(
@@ -72,6 +73,10 @@ fun WorkspaceScreen(
     onNavigateToResources: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
     onNavigateToEvidence: () -> Unit = {},
+    onCapturePhoto: () -> Unit = {},
+    onCaptureVideo: () -> Unit = {},
+    onRecordAudio: () -> Unit = {},
+    onImportFiles: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val themeMode = LocalThemeMode.current
@@ -90,6 +95,10 @@ fun WorkspaceScreen(
             onNavigateToResources = onNavigateToResources,
             onNavigateToPrivacy = onNavigateToPrivacy,
             onNavigateToEvidence = onNavigateToEvidence,
+            onCapturePhoto = onCapturePhoto,
+            onCaptureVideo = onCaptureVideo,
+            onRecordAudio = onRecordAudio,
+            onImportFiles = onImportFiles,
             modifier = modifier
         )
     }
@@ -108,19 +117,20 @@ internal fun WorkspaceDashboard(
     onNavigateToResources: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
     onNavigateToEvidence: () -> Unit = {},
+    onCapturePhoto: () -> Unit = {},
+    onCaptureVideo: () -> Unit = {},
+    onRecordAudio: () -> Unit = {},
+    onImportFiles: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    Scaffold(
+    // Back at the workspace root must not silently leave an unlocked
+    // session on the calculator — route it through the lock action.
+    BackHandler { onLock() }
+    ProtectedScreen(
+        title = "Private space",
+        onLock = onLock,
+        paneTitle = "Private space",
         modifier = modifier
-            .fillMaxSize()
-            .semantics { paneTitle = "Private space" },
-        topBar = {
-            ShadowTopBar(
-                title = "Private space",
-                onLock = onLock
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         when {
             uiState.isLoading -> {
@@ -134,14 +144,15 @@ internal fun WorkspaceDashboard(
             uiState.errorMessage != null &&
                 uiState.trustedContactCount == 0 &&
                 uiState.journalEntryCount == 0 &&
-                uiState.pendingAlertCount == 0 -> {
-                Column(modifier = Modifier.padding(innerPadding)) {
-                    ShadowErrorState(
-                        message = uiState.errorMessage,
-                        onRetry = onRetry,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                uiState.pendingAlertCount == 0 &&
+                uiState.evidenceCount == 0 -> {
+                ShadowErrorState(
+                    message = uiState.errorMessage,
+                    onRetry = onRetry,
+                    modifier = Modifier
+                        .padding(innerPadding)
+                        .fillMaxSize()
+                )
             }
             else -> {
                 WorkspaceContent(
@@ -154,6 +165,10 @@ internal fun WorkspaceDashboard(
                     onNavigateToResources = onNavigateToResources,
                     onNavigateToPrivacy = onNavigateToPrivacy,
                     onNavigateToEvidence = onNavigateToEvidence,
+                    onCapturePhoto = onCapturePhoto,
+                    onCaptureVideo = onCaptureVideo,
+                    onRecordAudio = onRecordAudio,
+                    onImportFiles = onImportFiles,
                     modifier = Modifier
                         .padding(innerPadding)
                         .verticalScroll(rememberScrollState())
@@ -173,7 +188,11 @@ private fun WorkspaceContent(
     onNavigateToJournal: () -> Unit,
     onNavigateToResources: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
-    onNavigateToEvidence: () -> Unit = {},
+    onNavigateToEvidence: () -> Unit,
+    onCapturePhoto: () -> Unit,
+    onCaptureVideo: () -> Unit,
+    onRecordAudio: () -> Unit,
+    onImportFiles: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -191,13 +210,17 @@ private fun WorkspaceContent(
             )
         }
 
-        DemonstrationActionCard(onStart = onNavigateToAlertSetup)
+        CaptureSection(
+            onCapturePhoto = onCapturePhoto,
+            onCaptureVideo = onCaptureVideo,
+            onRecordAudio = onRecordAudio,
+            onImportFiles = onImportFiles
+        )
 
-        SummarySection(uiState = uiState)
-
-        NavigationSection(
+        ManageSection(
             uiState = uiState,
             onNavigateToContacts = onNavigateToContacts,
+            onNavigateToAlertSetup = onNavigateToAlertSetup,
             onNavigateToAlertStatus = onNavigateToAlertStatus,
             onNavigateToJournal = onNavigateToJournal,
             onNavigateToResources = onNavigateToResources,
@@ -212,181 +235,110 @@ private fun WorkspaceContent(
 }
 
 /**
- * Primary safety-related action. Explicitly labeled as a demonstration: it must
- * never imply that a real emergency service is reachable from this prototype.
+ * Primary capture actions. Two columns when the available width permits,
+ * single column on narrow screens and large-font layouts.
  */
 @Composable
-private fun DemonstrationActionCard(onStart: () -> Unit) {
-    ShadowCard {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(ShadowSpacing.md)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Science,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Demonstration alert",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Text(
-                    text = "Practice the alert workflow. This is a simulation only — " +
-                        "no real emergency service is contacted and no message is sent.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(ShadowSpacing.sm))
-        ShadowButton(
-            text = "Start demonstration alert",
-            onClick = onStart,
-            variant = ShadowButtonVariant.PRIMARY
-        )
-    }
-}
-
-@Composable
-private fun SummarySection(uiState: WorkspaceUiState) {
-    ShadowCard {
+private fun CaptureSection(
+    onCapturePhoto: () -> Unit,
+    onCaptureVideo: () -> Unit,
+    onRecordAudio: () -> Unit,
+    onImportFiles: () -> Unit
+) {
+    Column {
         ShadowSectionHeader(
-            title = "Summary",
-            supportingText = "Live counts from your private data."
+            title = "Capture evidence",
+            supportingText = "Photos, video, audio and files are encrypted into " +
+                "your vault on this device."
         )
         Spacer(modifier = Modifier.height(ShadowSpacing.xs))
-
-        SummaryStat(
-            label = "Trusted contacts",
-            value = uiState.trustedContactCount,
-            supporting = if (uiState.trustedContactCount == 0) {
-                "None added yet"
-            } else {
-                "Ready for alerts"
-            }
-        )
-        SummaryStat(
-            label = "Incident journal entries",
-            value = uiState.journalEntryCount,
-            supporting = if (uiState.journalEntryCount == 0) {
-                "No entries yet"
-            } else {
-                "Private to this device"
-            }
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Pending alerts",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+        BoxWithConstraints {
+            val twoColumns = maxWidth >= 480.dp
+            Column {
+            val actions = listOf(
+                CaptureActionSpec(
+                    title = "Take photo",
+                    supportingText = "Open the camera",
+                    icon = Icons.Filled.AddPhotoAlternate,
+                    onClick = onCapturePhoto
+                ),
+                CaptureActionSpec(
+                    title = "Record video",
+                    supportingText = "Video with optional audio",
+                    icon = Icons.Filled.Videocam,
+                    onClick = onCaptureVideo
+                ),
+                CaptureActionSpec(
+                    title = "Record audio",
+                    supportingText = "Voice memo",
+                    icon = Icons.Filled.Audiotrack,
+                    onClick = onRecordAudio
+                ),
+                CaptureActionSpec(
+                    title = "Import files",
+                    supportingText = "Photos, video, audio or documents",
+                    icon = Icons.Filled.FolderOpen,
+                    onClick = onImportFiles
                 )
-                Text(
-                    text = if (uiState.pendingAlertCount == 0) {
-                        "None queued"
-                    } else {
-                        "${uiState.pendingAlertCount} waiting"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (uiState.pendingAlertCount > 0) {
-                ShadowStatusChip(
-                    label = "${uiState.pendingAlertCount} pending",
-                    tone = ShadowStatusTone.WARNING
-                )
-            }
-        }
-
-        uiState.lastAlertStateLabel?.let { label ->
-            Spacer(modifier = Modifier.height(ShadowSpacing.sm))
-            Text(
-                text = "Last alert: $label",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (twoColumns) {
+                actions.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(ShadowSpacing.sm)
+                    ) {
+                        pair.forEach { spec ->
+                            ShadowActionCard(
+                                title = spec.title,
+                                supportingText = spec.supportingText,
+                                icon = spec.icon,
+                                onClick = spec.onClick,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (pair.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(ShadowSpacing.sm))
+                }
+            } else {
+                actions.forEach { spec ->
+                    ShadowActionCard(
+                        title = spec.title,
+                        supportingText = spec.supportingText,
+                        icon = spec.icon,
+                        onClick = spec.onClick,
+                        modifier = Modifier.padding(bottom = ShadowSpacing.sm)
+                    )
+                }
+            }
+            }
         }
     }
 }
 
-@Composable
-private fun SummaryStat(label: String, value: Int, supporting: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = ShadowSpacing.xxs),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = supporting,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Text(
-            text = value.toString(),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary
-        )
-    }
-}
+private data class CaptureActionSpec(
+    val title: String,
+    val supportingText: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val onClick: () -> Unit
+)
 
 @Composable
-private fun NavigationSection(
+private fun ManageSection(
     uiState: WorkspaceUiState,
     onNavigateToContacts: () -> Unit,
+    onNavigateToAlertSetup: () -> Unit,
     onNavigateToAlertStatus: () -> Unit,
     onNavigateToJournal: () -> Unit,
     onNavigateToResources: () -> Unit,
     onNavigateToPrivacy: () -> Unit,
-    onNavigateToEvidence: () -> Unit = {}
+    onNavigateToEvidence: () -> Unit
 ) {
     Column {
         ShadowSectionHeader(title = "Manage")
         ShadowCard {
-            ShadowNavRow(
-                title = "Trusted contacts",
-                supportingText = "People you choose for alerts",
-                icon = Icons.Filled.Group,
-                trailingText = uiState.trustedContactCount.toString(),
-                onClick = onNavigateToContacts
-            )
-            ShadowNavRow(
-                title = "Alert status",
-                supportingText = "Review demonstration alert records",
-                icon = Icons.Filled.History,
-                trailingText = if (uiState.pendingAlertCount > 0) {
-                    "${uiState.pendingAlertCount} pending"
-                } else {
-                    null
-                },
-                onClick = onNavigateToAlertStatus
-            )
-            ShadowNavRow(
-                title = "Incident journal",
-                supportingText = "Private dated entries",
-                icon = Icons.Filled.Article,
-                trailingText = uiState.journalEntryCount.toString(),
-                onClick = onNavigateToJournal
-            )
             ShadowNavRow(
                 title = "Evidence vault",
                 supportingText = "Encrypted photos, video, audio and files",
@@ -395,19 +347,51 @@ private fun NavigationSection(
                 onClick = onNavigateToEvidence
             )
             ShadowNavRow(
+                title = "Incident journal",
+                supportingText = "Private dated entries",
+                icon = Icons.AutoMirrored.Filled.Article,
+                trailingText = uiState.journalEntryCount.toString(),
+                onClick = onNavigateToJournal
+            )
+            ShadowNavRow(
+                title = "Trusted contacts",
+                supportingText = "People you choose for alerts",
+                icon = Icons.Filled.Group,
+                trailingText = uiState.trustedContactCount.toString(),
+                onClick = onNavigateToContacts
+            )
+            ShadowNavRow(
+                title = "Safety and alerts",
+                supportingText = safetySupportingText(uiState),
+                icon = Icons.Filled.SafetyDivider,
+                trailingText = if (uiState.pendingAlertCount > 0) {
+                    "${uiState.pendingAlertCount} pending"
+                } else {
+                    null
+                },
+                onClick = onNavigateToAlertSetup
+            )
+            ShadowNavRow(
                 title = "Support resources",
                 supportingText = "Verified or clearly labeled demo content",
                 icon = Icons.Filled.Info,
                 onClick = onNavigateToResources
             )
             ShadowNavRow(
-                title = "Privacy settings",
+                title = "Privacy and settings",
                 supportingText = "Theme, data controls and about",
                 icon = Icons.Filled.PrivacyTip,
                 onClick = onNavigateToPrivacy
             )
         }
     }
+}
+
+private fun safetySupportingText(uiState: WorkspaceUiState): String = when {
+    uiState.pendingAlertCount > 0 ->
+        "${uiState.pendingAlertCount} demonstration alert(s) pending"
+    uiState.lastAlertStateLabel != null -> uiState.lastAlertStateLabel
+    else -> "Prepare a demonstration alert — nothing is really sent"
 }
 
 @Composable
@@ -432,7 +416,8 @@ private fun PrototypeDisclaimer() {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
-            text = "Use the lock action to return to the calculator at any time.",
+            text = "Use the lock action or the Back button to return to the " +
+                "calculator at any time.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -447,6 +432,7 @@ private fun previewState(
     contacts: Int = 2,
     journal: Int = 3,
     pending: Int = 1,
+    evidence: Int = 4,
     lastAlert: String? = "Simulated alert delivery — no real alert was sent"
 ) = WorkspaceUiState(
     isLoading = loading,
@@ -454,7 +440,8 @@ private fun previewState(
     journalEntryCount = journal,
     pendingAlertCount = pending,
     lastAlertStateLabel = lastAlert,
-    errorMessage = error
+    errorMessage = error,
+    evidenceCount = evidence
 )
 
 @Preview(name = "Workspace — populated (light)", showBackground = true)
@@ -484,6 +471,7 @@ private fun WorkspaceDashboardEmptyPreview() {
                 contacts = 0,
                 journal = 0,
                 pending = 0,
+                evidence = 0,
                 lastAlert = null
             ),
             onRetry = {},

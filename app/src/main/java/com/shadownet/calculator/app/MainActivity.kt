@@ -187,7 +187,21 @@ private fun ShadowNetNavHost(dependencies: AppDependencies) {
                     onNavigateToJournal = { navController.navigate(ShadowNetRoutes.JOURNAL) },
                     onNavigateToResources = { navController.navigate(ShadowNetRoutes.RESOURCES) },
                     onNavigateToPrivacy = { navController.navigate(ShadowNetRoutes.PRIVACY) },
-                    onNavigateToEvidence = { navController.navigate(ShadowNetRoutes.EVIDENCE) }
+                    onNavigateToEvidence = { navController.navigate(ShadowNetRoutes.EVIDENCE) },
+                    onCapturePhoto = {
+                        navController.navigate(ShadowNetRoutes.EVIDENCE_CAPTURE_PHOTO)
+                    },
+                    onCaptureVideo = {
+                        navController.navigate(ShadowNetRoutes.EVIDENCE_CAPTURE_VIDEO)
+                    },
+                    onRecordAudio = {
+                        navController.navigate(ShadowNetRoutes.EVIDENCE_RECORD_AUDIO)
+                    },
+                    onImportFiles = {
+                        navController.navigate(
+                            "${ShadowNetRoutes.EVIDENCE}?${NavArgs.AUTO_IMPORT}=true"
+                        )
+                    }
                 )
             }
         }
@@ -482,8 +496,13 @@ private fun ShadowNetNavHost(dependencies: AppDependencies) {
         }
 
         // --- Evidence vault (SNET-07) ---
-        composable(ShadowNetRoutes.EVIDENCE) {
+        composable(
+            route = "${ShadowNetRoutes.EVIDENCE}?${NavArgs.AUTO_IMPORT}={${NavArgs.AUTO_IMPORT}}",
+            arguments = listOf(optionalStringArg(NavArgs.AUTO_IMPORT))
+        ) { backStackEntry ->
             GuardedDestination(navController, dependencies) {
+                val autoImport = backStackEntry.arguments
+                    ?.getString(NavArgs.AUTO_IMPORT) == "true"
                 val viewModel: EvidenceVaultViewModel = viewModel(
                     factory = remember {
                         viewModelFactory {
@@ -495,6 +514,7 @@ private fun ShadowNetNavHost(dependencies: AppDependencies) {
                 )
                 EvidenceVaultScreen(
                     viewModel = viewModel,
+                    autoImportFiles = autoImport,
                     onBack = { navController.popBackStack() },
                     onLock = { lockAndReturnToCalculator(navController, dependencies) },
                     onOpenEvidence = { evidenceId ->

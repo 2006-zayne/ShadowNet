@@ -2,8 +2,10 @@
 
 ## Build provenance
 
-- Commit: `3cad729` on `main`, pushed to
-  `git@github.com:2006-zayne/ShadowNet.git` (`0cab458..3cad729`).
+- Code commit: `3cad729` on `main`; final `main` HEAD after the reports
+  commits is `2238e6c` (docs-only delta; binary content identical).
+- Remote: `git@github.com:2006-zayne/ShadowNet.git`
+  (`0cab458..2238e6c`).
 - APK: `app/build/outputs/apk/debug/app-debug.apk`
 - Size: 23,810,150 bytes (~22.7 MiB)
 - SHA-256: `d3a99b9c8518478ba5844a4bd4ad60443781b226d38602f704c0c2edf7c8ded7`
